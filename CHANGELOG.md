@@ -10,6 +10,17 @@ All notable changes to Synbad land here. Format follows
 
 ## [Unreleased]
 
+## [0.1.14] - 2026-12-04
+
+### Fixed
+- `synbadd` no longer leaks memory on hosts running containers. mdns-sd
+  0.11 queued timers for every record it received but retired at most one
+  per loop pass. It also opened a socket per interface, so each Docker
+  `veth` multiplied the inbound packets. Long-running daemons grew by
+  gigabytes. mdns-sd is now 0.22, and discovery skips container and VM
+  interfaces (`veth*`, `docker*`, `br-*`, `virbr*`, CNI and Podman), so their
+  link-local addresses no longer appear in the advertised record.
+
 ## [0.1.12] - 2026-10-05
 
 ### Fixed

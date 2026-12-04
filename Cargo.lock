@@ -515,7 +515,7 @@ checksum = "fba7adb4dd5aa98e5553510223000e7148f621165ec5f9acd7113f6ca4995298"
 dependencies = [
  "bitflags 2.11.1",
  "log",
- "polling 3.11.0",
+ "polling",
  "rustix 0.38.44",
  "slab",
  "thiserror 1.0.69",
@@ -528,7 +528,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4dbf9978365bac10f54d1d4b04f7ce4427e51f71d61f2fe15e3fed5166474df7"
 dependencies = [
  "bitflags 2.11.1",
- "polling 3.11.0",
+ "polling",
  "rustix 1.1.4",
  "slab",
  "tracing",
@@ -1463,9 +1463,9 @@ dependencies = [
 
 [[package]]
 name = "flume"
-version = "0.11.1"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "da0e4dd2a88388a1f4ccc7c9ce104604dab68d9f408dc34cd45823d5a9069095"
+checksum = "5e139bc46ca777eb5efaf62df0ab8cc5fd400866427e56c68b22e414e53bd3be"
 dependencies = [
  "futures-core",
  "futures-sink",
@@ -2199,7 +2199,7 @@ dependencies = [
  "libc",
  "percent-encoding",
  "pin-project-lite",
- "socket2 0.6.3",
+ "socket2",
  "tokio",
  "tower-service",
  "tracing",
@@ -2333,6 +2333,16 @@ checksum = "69b2eeee38fef3aa9b4cc5f1beea8a2444fc00e7377cafae396de3f5c2065e24"
 dependencies = [
  "libc",
  "windows-sys 0.59.0",
+]
+
+[[package]]
+name = "if-addrs"
+version = "0.15.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c0a05c691e1fae256cf7013d99dad472dc52d5543322761f83ec8d47eab40d2b"
+dependencies = [
+ "libc",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2588,9 +2598,9 @@ checksum = "34b357333733e8260735ba5894eb928c02ecc69c78715f01a8019e7fa7f2db4c"
 
 [[package]]
 name = "libc"
-version = "0.2.186"
+version = "0.2.191"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "68ab91017fe16c622486840e4c83c9a37afeff978bd239b5293d61ece587de66"
+checksum = "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a"
 
 [[package]]
 name = "libloading"
@@ -2723,15 +2733,17 @@ dependencies = [
 
 [[package]]
 name = "mdns-sd"
-version = "0.11.5"
+version = "0.22.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8fe7c11a1eb3cfbfcf702d1601c1f5f4c102cdc8665b8a557783ef634741676e"
+checksum = "ce8fbcff05ecc0559801370d5813fb22a1ea673631c8198b6d9eee45216303d1"
 dependencies = [
+ "fastrand",
  "flume",
- "if-addrs",
+ "if-addrs 0.15.0",
  "log",
- "polling 2.8.0",
- "socket2 0.5.10",
+ "mio 1.2.0",
+ "socket-pktinfo",
+ "socket2",
 ]
 
 [[package]]
@@ -2808,6 +2820,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "50b7e5b27aa02a74bac8c3f23f448f8d87ff11f92d3aac1a6ed369ee08cc56c1"
 dependencies = [
  "libc",
+ "log",
  "wasi",
  "windows-sys 0.61.2",
 ]
@@ -3458,22 +3471,6 @@ dependencies = [
 
 [[package]]
 name = "polling"
-version = "2.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4b2d323e8ca7996b3e23126511a523f7e62924d93ecd5ae73b333815b0eb3dce"
-dependencies = [
- "autocfg",
- "bitflags 1.3.2",
- "cfg-if",
- "concurrent-queue",
- "libc",
- "log",
- "pin-project-lite",
- "windows-sys 0.48.0",
-]
-
-[[package]]
-name = "polling"
 version = "3.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5d0e4f59085d47d8241c88ead0f274e8a0cb551f3625263c05eb8dd897c34218"
@@ -3651,7 +3648,7 @@ dependencies = [
  "quinn-udp",
  "rustc-hash 2.1.2",
  "rustls",
- "socket2 0.6.3",
+ "socket2",
  "thiserror 2.0.18",
  "tokio",
  "tracing",
@@ -3689,7 +3686,7 @@ dependencies = [
  "cfg_aliases 0.2.1",
  "libc",
  "once_cell",
- "socket2 0.6.3",
+ "socket2",
  "tracing",
  "windows-sys 0.60.2",
 ]
@@ -4371,13 +4368,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "socket2"
-version = "0.5.10"
+name = "socket-pktinfo"
+version = "0.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e22376abed350d73dd1cd119b57ffccad95b4e585a7cda43e286245ce23c0678"
+checksum = "ebed71a43801aa9e62b6d9a28c5b22802537920532af04b57138973e82961d26"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "socket2",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4513,7 +4511,7 @@ dependencies = [
 
 [[package]]
 name = "synbad-audio"
-version = "0.1.13"
+version = "0.1.14"
 dependencies = [
  "anyhow",
  "bytes",
@@ -4538,7 +4536,7 @@ dependencies = [
 
 [[package]]
 name = "synbad-config"
-version = "0.1.13"
+version = "0.1.14"
 dependencies = [
  "directories",
  "serde",
@@ -4548,7 +4546,7 @@ dependencies = [
 
 [[package]]
 name = "synbad-crypto"
-version = "0.1.13"
+version = "0.1.14"
 dependencies = [
  "chacha20poly1305",
  "ed25519-dalek",
@@ -4566,11 +4564,11 @@ dependencies = [
 
 [[package]]
 name = "synbad-discovery"
-version = "0.1.13"
+version = "0.1.14"
 dependencies = [
  "ed25519-dalek",
  "hex",
- "if-addrs",
+ "if-addrs 0.13.4",
  "mdns-sd",
  "rand_core 0.6.4",
  "serde",
@@ -4585,7 +4583,7 @@ dependencies = [
 
 [[package]]
 name = "synbad-gui"
-version = "0.1.13"
+version = "0.1.14"
 dependencies = [
  "anyhow",
  "crossbeam-channel",
@@ -4607,7 +4605,7 @@ dependencies = [
 
 [[package]]
 name = "synbad-ipc"
-version = "0.1.13"
+version = "0.1.14"
 dependencies = [
  "directories",
  "interprocess",
@@ -4622,7 +4620,7 @@ dependencies = [
 
 [[package]]
 name = "synbad-sync"
-version = "0.1.13"
+version = "0.1.14"
 dependencies = [
  "anyhow",
  "ed25519-dalek",
@@ -4641,7 +4639,7 @@ dependencies = [
 
 [[package]]
 name = "synbad-update"
-version = "0.1.13"
+version = "0.1.14"
 dependencies = [
  "anyhow",
  "flate2",
@@ -4657,7 +4655,7 @@ dependencies = [
 
 [[package]]
 name = "synbadd"
-version = "0.1.13"
+version = "0.1.14"
 dependencies = [
  "anyhow",
  "ar",
@@ -4674,7 +4672,7 @@ dependencies = [
  "serde_json",
  "sevenz-rust2",
  "sha2",
- "socket2 0.6.3",
+ "socket2",
  "synbad-audio",
  "synbad-config",
  "synbad-crypto",
@@ -4877,7 +4875,7 @@ dependencies = [
  "mio 1.2.0",
  "pin-project-lite",
  "signal-hook-registry",
- "socket2 0.6.3",
+ "socket2",
  "tokio-macros",
  "windows-sys 0.61.2",
 ]

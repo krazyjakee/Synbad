@@ -149,6 +149,8 @@ fn pump_events(
             ServiceEvent::SearchStarted(_)
             | ServiceEvent::SearchStopped(_)
             | ServiceEvent::ServiceFound(_, _) => None,
+            // `ServiceEvent` is #[non_exhaustive] (e.g. `ServiceDetailed`).
+            _ => None,
         };
 
         if let Some(ev) = to_send {
@@ -162,7 +164,7 @@ fn pump_events(
     }
 }
 
-fn peer_from(info: &mdns_sd::ServiceInfo) -> Option<DiscoveredPeer> {
+fn peer_from(info: &mdns_sd::ResolvedService) -> Option<DiscoveredPeer> {
     let txt = info.get_properties();
     let machine_id = txt.get_property_val_str("id")?.to_string();
     let fingerprint = txt.get_property_val_str("fp")?.to_string();
@@ -183,7 +185,7 @@ fn peer_from(info: &mdns_sd::ServiceInfo) -> Option<DiscoveredPeer> {
     let mut addresses: Vec<_> = info
         .get_addresses()
         .iter()
-        .copied()
+        .map(mdns_sd::ScopedIp::to_ip_addr)
         .filter(|ip| {
             !ip.is_loopback()
                 && !matches!(ip, std::net::IpAddr::V6(v6) if v6.is_unicast_link_local())

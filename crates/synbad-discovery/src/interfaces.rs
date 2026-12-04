@@ -9,9 +9,19 @@ pub(crate) struct InterfacePolicy {
     addresses: HashSet<(String, IpAddr)>,
 }
 
+/// Host-local container/VM plumbing. Peers can never reach us through these,
+/// and Docker/Podman/k8s create and destroy them constantly (one `veth*` per
+/// container start), so binding them only churns mdns-sd and leaks unreachable
+/// link-local addresses into our advertised record.
+const VIRTUAL_PREFIXES: &[&str] = &[
+    "veth", "docker", "br-", "virbr", "cni", "flannel", "cali", "vxlan", "kube-", "lxcbr", "lxdbr",
+    "podman", "vnet",
+];
+
 fn excluded(name: &str, macos: bool) -> bool {
     name == "lo"
         || name == "lo0"
+        || VIRTUAL_PREFIXES.iter().any(|p| name.starts_with(p))
         || (macos && (name.starts_with("utun") || name == "awdl0" || name == "llw0"))
 }
 
@@ -67,5 +77,23 @@ mod tests {
             assert!(!excluded(name, true));
         }
         assert!(!excluded("utun0", false));
+    }
+
+    #[test]
+    fn container_interfaces_are_excluded_on_every_platform() {
+        for name in [
+            "veth161e680",
+            "docker0",
+            "br-3f2a9c",
+            "virbr0",
+            "cni0",
+            "podman0",
+        ] {
+            assert!(excluded(name, false), "{name}");
+            assert!(excluded(name, true), "{name}");
+        }
+        for name in ["eth0", "enp5s0", "wlp3s0", "wlan0", "bridge0", "tailscale0"] {
+            assert!(!excluded(name, false), "{name}");
+        }
     }
 }
