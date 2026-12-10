@@ -27,6 +27,7 @@ directories = { workspace = true }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream", "json"] }
 sha2 = "0.10"
 hex = "0.4"
+getrandom = { workspace = true }
 rand_core = { workspace = true }
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 # Archive formats for extracting deskflow-core from upstream release assets.
@@ -34,9 +35,9 @@ futures-util = { version = "0.3", default-features = false, features = ["std"] }
 # macOS ships .dmg (shelled out to hdiutil — see binaries.rs).
 ar = "0.9"
 tar = "0.4"
-ruzstd = "0.7"
+ruzstd = "0.9"
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
-sevenz-rust2 = { version = "0.18", optional = true }
+sevenz-rust2 = { version = "0.27", optional = true }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # prctl(PR_SET_PDEATHSIG) so the Deskflow child dies with the daemon.

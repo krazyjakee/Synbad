@@ -160,11 +160,12 @@ pub fn verify_frame(
 mod tests {
     use super::*;
     use ed25519_dalek::SigningKey;
-    use rand_core::OsRng;
+    use getrandom::SysRng;
+    use rand_core::UnwrapErr;
     use synbad_config::Config;
 
     fn keypair() -> SigningKey {
-        SigningKey::generate(&mut OsRng)
+        SigningKey::generate(&mut UnwrapErr(SysRng))
     }
 
     #[test]

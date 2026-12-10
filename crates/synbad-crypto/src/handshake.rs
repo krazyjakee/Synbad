@@ -5,7 +5,8 @@
 //! the caller asked for an anonymous channel).
 
 use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
-use rand_core::{OsRng, RngCore};
+use getrandom::SysRng;
+use rand_core::{Rng, UnwrapErr};
 use sha2::{Digest, Sha256};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -118,11 +119,12 @@ pub async fn initiate(
     let auth_flag = mode.auth_flag();
 
     // Ephemeral X25519 keypair for this session.
-    let our_eph_sk = EphemeralSecret::random_from_rng(OsRng);
+    let mut rng = UnwrapErr(SysRng);
+    let our_eph_sk = EphemeralSecret::random_from_rng(&mut rng);
     let our_eph_pk = XPublicKey::from(&our_eph_sk);
 
     let mut nonce_i = [0u8; 16];
-    OsRng.fill_bytes(&mut nonce_i);
+    rng.fill_bytes(&mut nonce_i);
 
     // ── Send: version + auth_flag + eph_pk + nonce_i ──────────────────
     let mut hello1 = [0u8; 1 + 1 + 32 + 16];
@@ -210,11 +212,12 @@ where
     let peer_eph_pk: [u8; 32] = hello1[2..34].try_into().unwrap();
     let nonce_i: [u8; 16] = hello1[34..50].try_into().unwrap();
 
-    let our_eph_sk = EphemeralSecret::random_from_rng(OsRng);
+    let mut rng = UnwrapErr(SysRng);
+    let our_eph_sk = EphemeralSecret::random_from_rng(&mut rng);
     let our_eph_pk = XPublicKey::from(&our_eph_sk);
 
     let mut nonce_r = [0u8; 16];
-    OsRng.fill_bytes(&mut nonce_r);
+    rng.fill_bytes(&mut nonce_r);
 
     // ── Send hello2 ───────────────────────────────────────────────────
     let mut hello2 = [0u8; 32 + 16];
@@ -390,7 +393,6 @@ fn verify_auth_frame(frame: &AuthFrame, transcript: &[u8; 32]) -> Result<[u8; 32
 mod tests {
     use super::*;
     use ed25519_dalek::SigningKey;
-    use rand_core::OsRng;
     use tokio::net::{TcpListener, TcpStream};
 
     async fn pair_sockets() -> (TcpStream, TcpStream) {
@@ -403,7 +405,7 @@ mod tests {
     }
 
     fn signing_key() -> SigningKey {
-        SigningKey::generate(&mut OsRng)
+        SigningKey::generate(&mut UnwrapErr(SysRng))
     }
 
     #[tokio::test]
