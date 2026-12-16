@@ -39,7 +39,7 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
     steps:
       - uses: actions/checkout@v4
-      - run: brew install cmake ninja qt openssl@3 googletest
+      - run: bash dist/macos/runner-brew.sh googletest
       - name: Build native Core and run teardown regressions
         env:
           SYNBAD_CORE_TESTS: "ON"

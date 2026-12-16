@@ -61,8 +61,6 @@ jobs:
       RUSTUP_TOOLCHAIN: ${{ startsWith(matrix.os, 'macos') && '1.98.0' || 'stable' }}
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ inputs.tag || github.ref }}
 
       # objc2 0.4 (winit) fails to compile on macOS with Rust 1.100.
       - uses: dtolnay/rust-toolchain@master
@@ -115,7 +113,14 @@ jobs:
           # opus + pkg-config let audiopus_sys link the system libopus
           # instead of building its bundled copy via cmake, which fails on
           # aarch64-apple-darwin.
-          brew install --quiet librsvg opus pkg-config cmake ninja qt openssl@3
+          bash dist/macos/runner-brew.sh librsvg opus pkg-config
+
+      # Older tags do not contain the runner setup script. Use this
+      # workflow's tooling, then build the requested tag without changes.
+      - uses: actions/checkout@v4
+        if: inputs.tag
+        with:
+          ref: ${{ inputs.tag }}
 
       # rust-cache must run *after* RUSTFLAGS is in scope (set at job-env above)
       # so the cache key reflects the flags we'll actually compile with.
