@@ -1,0 +1,103 @@
+diff --git a/src/lib/io/StreamBuffer.cpp b/src/lib/io/StreamBuffer.cpp
+index 88c4936..44567d1 100644
+--- a/src/lib/io/StreamBuffer.cpp
++++ b/src/lib/io/StreamBuffer.cpp
+@@ -42,9 +42,16 @@ const void *StreamBuffer::peek(UInt32 n) {
+     return NULL;
+   }
+ 
+-  // reserve space in first chunk
+   ChunkList::iterator head = m_chunks.begin();
+-  head->reserve(n + m_headUsed);
++  // Modified by Synbad 2026-12-16. Unaligned reads can keep merging
++  // chunks into the same head forever. Reclaim its consumed prefix
++  // before growing, only when we move at most as many bytes as we free.
++  const auto available = head->size() - m_headUsed;
++  if (available < n && m_headUsed >= available) {
++    head->erase(head->begin(), head->begin() + m_headUsed);
++    m_headUsed = 0;
++  }
++  head->reserve(static_cast<size_t>(n) + m_headUsed);
+ 
+   // consolidate chunks into the first chunk until it has n bytes
+   ChunkList::iterator scan = head;
+diff --git a/src/lib/io/StreamBuffer.h b/src/lib/io/StreamBuffer.h
+index b587227..0488634 100644
+--- a/src/lib/io/StreamBuffer.h
++++ b/src/lib/io/StreamBuffer.h
+@@ -68,6 +68,8 @@ public:
+   //@}
+ 
+ private:
++  // Modified by Synbad 2026-12-16 to test retained stream storage.
++  friend class StreamBufferTest;
+   static const UInt32 kChunkSize;
+ 
+   typedef std::vector<UInt8> Chunk;
+diff --git a/src/test/unittests/CMakeLists.txt b/src/test/unittests/CMakeLists.txt
+index 08b80c7..4b55195 100644
+--- a/src/test/unittests/CMakeLists.txt
++++ b/src/test/unittests/CMakeLists.txt
+@@ -24,6 +24,8 @@ target_link_libraries(${target} ${test_libs})
+ add_executable(core-teardown-tests
+   main.cpp
+   base/CoreTeardownTests.cpp
++  # Modified by Synbad 2026-12-16 to include the stream regression.
++  io/StreamBufferTests.cpp
+   ${shared_sources})
+ set(core_test_libs ${test_libs})
+ list(REMOVE_ITEM core_test_libs gui ${GMOCK_LIB})
+diff --git a/src/test/unittests/io/StreamBufferTests.cpp b/src/test/unittests/io/StreamBufferTests.cpp
+new file mode 100644
+index 0000000..a141bdc
+--- /dev/null
++++ b/src/test/unittests/io/StreamBufferTests.cpp
+@@ -0,0 +1,48 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++// Added by Synbad 2026-12-16.
++#include "io/StreamBuffer.h"
++#include <gtest/gtest.h>
++#include <array>
++#include <cstring>
++
++class StreamBufferTest : public testing::Test {
++protected:
++  StreamBuffer buffer;
++  static constexpr size_t blockSize = 4096;
++  size_t headSize() const { return buffer.m_chunks.front().size(); }
++};
++
++TEST_F(StreamBufferTest, unalignedReadsDoNotRetainConsumedBlocks) {
++  // Consume a packet header, then keep one partial block queued.
++  std::array<UInt8, blockSize> block{};
++  buffer.write(block.data(), block.size());
++  buffer.pop(4);
++  for (unsigned i = 1; i <= 64; ++i) {
++    block.fill(i);
++    buffer.write(block.data(), block.size());
++    auto data = static_cast<const UInt8 *>(buffer.peek(blockSize));
++    EXPECT_EQ(data[0], i - 1);
++    EXPECT_EQ(data[blockSize - 5], i - 1);
++    EXPECT_EQ(data[blockSize - 4], i);
++    EXPECT_EQ(data[blockSize - 1], i);
++    buffer.pop(blockSize);
++    ASSERT_EQ(buffer.getSize(), blockSize - 4);
++    ASSERT_LE(headSize(), 2 * blockSize);
++  }
++}
++
++TEST_F(StreamBufferTest, preservesBytesAcrossMultiBlockPeeksAndPartialPops) {
++  std::array<UInt8, 5 * blockSize + 17> data{};
++  for (size_t i = 0; i < data.size(); ++i) {
++    data[i] = i % 251;
++  }
++  buffer.write(data.data(), data.size());
++  EXPECT_EQ(0, std::memcmp(buffer.peek(blockSize + 1), data.data(), blockSize + 1));
++  buffer.pop(2 * blockSize - 3);
++  auto remaining = buffer.getSize();
++  auto expected = data.data() + 2 * blockSize - 3;
++  EXPECT_EQ(0, std::memcmp(buffer.peek(remaining), expected, remaining));
++  EXPECT_EQ(0, std::memcmp(buffer.peek(remaining), expected, remaining));
++  buffer.pop(remaining);
++  EXPECT_EQ(nullptr, buffer.peek(0));
++}

@@ -6,55 +6,40 @@
 
 ## Guiding principle
 
-Synbad is a **GUI + LAN orchestration layer** around the unmodified open-source
-Synergy Core. We do not fork or patch the Core. This keeps the Core swappable,
-minimizes C++ build pain, and keeps the licensing boundary clean (see
-[LICENSING.md](LICENSING.md)).
+Synbad provides a Rust GUI and LAN services around Deskflow Core.
+The daemon runs Core as a separate process. Linux and Windows x64 use
+upstream binaries. macOS bundles a native build with Synbad's
+[Core patches](../dist/deskflow/README.md). See [licensing](LICENSING.md).
 
 ## Components
 
 ```
 +-----------------------------------------------------------+
-|  Synbad GUI (Rust)                                         |
-|  - tray icon + config window                               |
-|  - screen-layout editor                                    |
-|  - shows discovered peers, applies synced config           |
+| Synbad GUI (Rust)                                         |
+| Tray, configuration, screen layout and discovered peers    |
 +----------------------+------------------------------------+
-                       | spawns + supervises (child process)
-                       | generates synbad.conf
+                       | Local IPC for commands and status
                        v
 +-----------------------------------------------------------+
-|  Synergy Core binaries (synergys / synergyc, unmodified)   |
-|  - input capture/injection, clipboard, wire protocol       |
-+-----------------------------------------------------------+
-                       ^
-                       | local IPC socket (log/status/control)
-                       |
+| Synbad daemon (Rust)                                      |
+| LAN discovery, configuration sync and Core supervision    |
 +----------------------+------------------------------------+
-|  Synbad daemon (Rust)                                       |
-|  - LAN auto-discovery (mDNS/DNS-SD)                          |
-|  - LAN config sync (peer-to-peer)                           |
-|  - Core process supervision                                 |
+                       | Child process, config and log pipes
+                       v
++-----------------------------------------------------------+
+| Deskflow Core (deskflow-server or deskflow-client)        |
+| Input capture and injection, clipboard and wire protocol   |
 +-----------------------------------------------------------+
 ```
 
 ## Core integration strategy
 
-We adopt **process orchestration** (the same model the reference Qt GUI uses),
-not FFI or linking:
-
-1. Synbad generates the Core config file (screen layout) from synced state.
-2. The Synbad daemon spawns `synergys`/`synergyc` as child processes with the
-   appropriate CLI args.
-3. Synbad connects to the Core's local IPC socket for logs, status, and
-   restart/reload control.
-
-Consequences:
-
-- No C++ in the Synbad binary; no `bindgen`/shim maintenance.
-- Loose coupling — arguably *mere aggregation* for GPL purposes, though Synbad
-  is intended to be GPLv2-compatible regardless.
-- The Core can be upgraded independently.
+1. The daemon generates the screen layout from synced state.
+2. With Deskflow v1.17.0, the daemon starts `deskflow-server` with the
+   layout file or `deskflow-client` with the server address. A configured
+   `binaries.core` override uses the unified executable and settings INI.
+3. The daemon reads standard output and error for readiness, connections
+   and screen switches. It manages restart and recovery.
 
 A future phase *may* add a native-Rust protocol implementation to drop the
 Core-binary dependency entirely; that is out of scope for the initial release.
@@ -92,7 +77,7 @@ crates/
   synbad-sync/       # LAN peer-to-peer config sync (see CONFIG-SYNC.md)
   synbad-crypto/     # authenticated, encrypted transport
   synbad-audio/      # LAN audio bridge (see AUDIO.md)
-  synbad-ipc/        # GUI <-> daemon IPC, and Core IPC client
+  synbad-ipc/        # GUI <-> daemon IPC and Core log parsing
   synbad-update/     # in-app update checks
 docs/
 ```

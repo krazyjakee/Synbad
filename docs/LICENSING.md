@@ -13,7 +13,8 @@ Synbad orchestrates Deskflow Core v1.17.0 at commit
 `44bd69fdc8df726909f35b7efeeebc554bfde1c5`. Its source headers specify
 **GPL-2.0-or-later**, and upstream's `LICENSE_EXCEPTION` supplies an OpenSSL
 linking exception. The modifications Synbad ships are recorded in
-[`dist/deskflow/teardown.patch`](../dist/deskflow/teardown.patch).
+[`teardown.patch`](../dist/deskflow/teardown.patch) and
+[`stream-buffer.patch`](../dist/deskflow/stream-buffer.patch).
 
 ## What this means for Synbad
 

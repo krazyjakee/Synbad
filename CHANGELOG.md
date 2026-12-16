@@ -10,6 +10,13 @@ All notable changes to Synbad land here. Format follows
 
 ## [Unreleased]
 
+### Fixed
+- Windows x64 now extracts the Deskflow client, server and their runtime
+  libraries from the pinned MSI. Previously, first start looked for a
+  portable archive that Deskflow v1.17.0 never published.
+- The bundled macOS Core now reclaims consumed stream data during sustained
+  reads that cross buffer boundaries.
+
 ## [0.1.14] - 2026-12-04
 
 ### Fixed

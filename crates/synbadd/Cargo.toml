@@ -30,13 +30,18 @@ hex = "0.4"
 rand_core = { workspace = true }
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 # Archive formats for extracting deskflow-core from upstream release assets.
-# Linux ships .deb (ar -> data.tar.zst -> tar); Windows ships portable .7z;
-# macOS ships .dmg (shelled out to hdiutil — see binaries.rs).
+# Linux ships .deb (ar -> data.tar.zst -> tar). Newer Windows releases
+# also have portable .7z archives.
 ar = "0.9"
 tar = "0.4"
 ruzstd = "0.7"
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 sevenz-rust2 = { version = "0.18", optional = true }
+
+[target.'cfg(windows)'.dependencies]
+# Read the pinned release's embedded cabinet without running Windows Installer.
+msi = "0.11"
+cab = "0.6"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # prctl(PR_SET_PDEATHSIG) so the Deskflow child dies with the daemon.
@@ -49,4 +54,8 @@ default = []
 sevenz = ["dep:sevenz-rust2"]
 
 [dev-dependencies]
+tempfile = "3"
+# Exercise the Windows extraction path on every CI host.
+msi = "0.11"
+cab = "0.6"
 tokio = { workspace = true, features = ["test-util"] }

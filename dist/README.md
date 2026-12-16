@@ -29,8 +29,8 @@ the install scripts:
 [`windows/synbad.wxs`](windows/synbad.wxs).
 
 macOS builds bundle native arm64 or Intel Deskflow helpers with Synbad's
-teardown patch. Apple Silicon hardware selects the arm64 release even if
-the previous Synbad process is running under Rosetta. Updates replace the
+teardown and stream buffer patches. Apple Silicon hardware selects the arm64
+release even if the previous Synbad process is running under Rosetta. Updates replace the
 complete signed app. See [macOS build and signing](macos/README.md) for
 dependencies and required release secrets, and [Core provenance](deskflow/README.md)
 for the pinned source and corresponding source archives.

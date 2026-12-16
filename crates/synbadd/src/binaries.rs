@@ -22,8 +22,9 @@
 //!
 //! ```text
 //! <tag>/deskflow-core             # unified layout, chmod 755 on Unix
-//! <tag>/deskflow-server           # split-legacy layout
-//! <tag>/deskflow-client           # split-legacy layout
+//! <tag>/deskflow-server           # split-legacy layout (.exe on Windows)
+//! <tag>/deskflow-client           # split-legacy layout (.exe on Windows)
+//! <tag>/*.dll                     # Windows Core runtime libraries
 //! ```
 //!
 //! Per-release directories survive across upgrades; once a `<tag>`'s files
@@ -42,6 +43,9 @@ use anyhow::{anyhow, bail, Context, Result};
 use futures_util::StreamExt;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
+
+#[cfg(any(windows, test))]
+mod windows_msi;
 
 /// Pinned Deskflow release.
 ///
@@ -85,11 +89,14 @@ fn unified_bin_name() -> &'static str {
 const LEGACY_SERVER_BIN: &str = "deskflow-server";
 const LEGACY_CLIENT_BIN: &str = "deskflow-client";
 
+const WINDOWS_MSI: &str = "deskflow-1.17.0.0_win64.msi";
+
 /// SHA-256 of release assets we know about, keyed by asset filename. Used as
 /// a fallback when the release doesn't publish a `sums.txt` (true of every
 /// Deskflow tag before v1.19).
 fn known_asset_sha(name: &str) -> Option<&'static str> {
     match name {
+        WINDOWS_MSI => Some("f70a21f8e4f415b47ad34aa30bddc8d929ad42dbaee071cbed40d577bd1e0f49"),
         "deskflow-1.17.0.0-2_ubuntu_noble_amd64.deb" => {
             Some("4971d0f3b27804ef37aeccd18945985571556a22be35b83cb16d6acd28280de2")
         }
@@ -372,10 +379,13 @@ impl Resolver {
                     None
                 }
             }
+            #[cfg(windows)]
+            LayoutKind::SplitLegacy => windows_msi::cached_core(&dir),
+            #[cfg(not(windows))]
             LayoutKind::SplitLegacy => {
                 let server = dir.join(LEGACY_SERVER_BIN);
                 let client = dir.join(LEGACY_CLIENT_BIN);
-                if server.exists() && client.exists() {
+                if server.is_file() && client.is_file() {
                     Some(ResolvedCore {
                         layout: CoreLayout::SplitLegacy { server, client },
                     })
@@ -486,9 +496,15 @@ pub enum Event {
 }
 
 fn pick_asset(assets: &[ReleaseAsset]) -> Result<&ReleaseAsset> {
-    let os = std::env::consts::OS;
-    let arch = std::env::consts::ARCH;
-    // Substrings to look for in asset.name. Ordered: first match wins.
+    pick_asset_for(assets, std::env::consts::OS, std::env::consts::ARCH)
+}
+
+fn pick_asset_for<'a>(
+    assets: &'a [ReleaseAsset],
+    os: &str,
+    arch: &str,
+) -> Result<&'a ReleaseAsset> {
+    // Filename suffixes in preference order.
     //
     // Two naming conventions exist upstream:
     //   * v1.17.0 (the currently-pinned tag): `_mac_x64.dmg`, `_mac_arm64.dmg`,
@@ -498,7 +514,7 @@ fn pick_asset(assets: &[ReleaseAsset]) -> Result<&ReleaseAsset> {
     //
     // Each platform lists the v1.17.0 form first (since that's what the pin
     // resolves to today) and the v1.19+ form as a fallback for when the pin
-    // is bumped. Substring match means we don't have to track every
+    // is bumped. Suffix matching means we don't have to track every
     // distro/version permutation.
     let needles: &[&str] = match (os, arch) {
         ("linux", "x86_64") => &[
@@ -519,9 +535,7 @@ fn pick_asset(assets: &[ReleaseAsset]) -> Result<&ReleaseAsset> {
             "_mac_x64.dmg",     // v1.17.0
             "macos-x86_64.dmg", // v1.19+
         ],
-        // v1.17.0's only Windows asset is `_win64.msi`, which we can't
-        // extract in pure Rust. .7z portable archives appear from v1.19+.
-        ("windows", "x86_64") => &["win-x64-portable.7z"],
+        ("windows", "x86_64") => &[WINDOWS_MSI, "win-x64-portable.7z"],
         ("windows", "aarch64") => &["win-arm64-portable.7z"],
         _ => bail!(
             "no known deskflow release asset for {}-{}; set `binaries.core` in config.toml",
@@ -530,7 +544,7 @@ fn pick_asset(assets: &[ReleaseAsset]) -> Result<&ReleaseAsset> {
         ),
     };
     for n in needles {
-        if let Some(a) = assets.iter().find(|a| a.name.contains(n)) {
+        if let Some(a) = assets.iter().find(|a| a.name.ends_with(n)) {
             return Ok(a);
         }
     }
@@ -569,8 +583,11 @@ fn extract_core_binaries(
     if asset_name.ends_with(".dmg") {
         return extract_dmg_to(asset_bytes, &targets);
     }
-    // .7z support is unified-only — v1.17.0 didn't ship a portable .7z for
-    // Windows (only `_win64.msi`, which we can't extract in pure Rust).
+    #[cfg(any(windows, test))]
+    if asset_name == WINDOWS_MSI && kind == LayoutKind::SplitLegacy {
+        return windows_msi::extract(asset_bytes, dest_dir);
+    }
+    // Portable .7z archives are unified-only.
     if asset_name.ends_with(".7z") {
         if matches!(kind, LayoutKind::SplitLegacy) {
             bail!("split-legacy layout has no .7z asset for {}", asset_name);
@@ -935,6 +952,7 @@ mod tests {
     #[test]
     fn known_sha_covers_every_v1_17_0_extractable_asset() {
         for name in [
+            WINDOWS_MSI,
             "deskflow-1.17.0.0-2_ubuntu_noble_amd64.deb",
             "deskflow-1.17.0.0_mac_x64.dmg",
             "deskflow-1.17.0.0_mac_arm64.dmg",
@@ -976,46 +994,19 @@ mod tests {
             asset("deskflow-1.17.0.0_win64.msi"),
         ];
 
-        // We exercise pick_asset for each platform by emulating env::consts
-        // through a private helper. Since pick_asset reads env::consts
-        // directly we instead reuse its needle table via a parallel match —
-        // if the table changes here without the test changing, this fails.
         let cases: &[((&str, &str), &str)] = &[
             (
                 ("linux", "x86_64"),
                 "deskflow-1.17.0.0-2_ubuntu_noble_amd64.deb",
             ),
+            (("windows", "x86_64"), WINDOWS_MSI),
             (("macos", "x86_64"), "deskflow-1.17.0.0_mac_x64.dmg"),
             (("macos", "aarch64"), "deskflow-1.17.0.0_mac_arm64.dmg"),
         ];
-        for &((_os, _arch), expected) in cases {
-            assert!(
-                v117.iter().any(|a| a.name == expected),
-                "fixture missing {expected}"
-            );
+        for &((os, arch), expected) in cases {
+            assert_eq!(pick_asset_for(&v117, os, arch).unwrap().name, expected);
         }
-
-        // Drive the real selector via env::consts: we can only verify the
-        // current host's platform. The fixture-driven assertion above is
-        // the cross-platform half. On Windows we instead assert the
-        // intentional miss: v1.17.0 only shipped `_win64.msi`, which
-        // `pick_asset` deliberately ignores (no in-Rust MSI extraction);
-        // the portable `.7z` Windows asset only appears from v1.19+.
-        let resolved = pick_asset(&v117);
-        #[cfg(not(windows))]
-        {
-            let current = resolved.expect("v1.17.0 must resolve on the host platform");
-            // Whatever we get back, it must be the v1.17.0 mac/linux naming
-            // for a recognized platform — not the v1.19+ format.
-            assert!(current.name.starts_with("deskflow-1.17.0"));
-        }
-        #[cfg(windows)]
-        {
-            assert!(
-                resolved.is_err(),
-                "v1.17.0 shouldn't resolve on Windows (only .msi shipped)",
-            );
-        }
+        assert!(pick_asset_for(&v117, "windows", "aarch64").is_err());
     }
 
     #[test]

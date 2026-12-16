@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the exact Deskflow source and teardown patch shipped by Synbad.
+# Build the exact Deskflow source and patches shipped by Synbad.
 set -euo pipefail
 repo="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")"/../.. && pwd)"
 out="${1:?output directory required}"
@@ -29,8 +29,9 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 git clone --quiet --depth 1 --branch v1.17.0 https://github.com/deskflow/deskflow.git "$work/source"
 git -C "$work/source" checkout --quiet 44bd69fdc8df726909f35b7efeeebc554bfde1c5
-git -C "$work/source" apply --check "$repo/dist/deskflow/teardown.patch"
-git -C "$work/source" apply "$repo/dist/deskflow/teardown.patch"
+for patch in teardown stream-buffer; do
+  git -C "$work/source" apply "$repo/dist/deskflow/$patch.patch"
+done
 cmake -S "$work/source" -B "$work/build" -G Ninja \
   -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES="$arch" \
   -DCMAKE_OSX_SYSROOT="$core_sdk" \

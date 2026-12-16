@@ -76,16 +76,18 @@ No extra system packages are needed for the default (no-tray) build.
 
 macOS releases bundle a patched, native arm64 or Intel Deskflow Core, its
 license and exception, with the complete patched source supplied as a release
-asset. On Linux and Windows, `synbadd` downloads a pinned upstream release
-into `~/.local/share/synbad/bin/<tag>/`. The Core runs as a child process.
+asset. On Linux and Windows x64, `synbadd` downloads and verifies a pinned
+upstream release on first use. It caches `deskflow-server` and
+`deskflow-client` in the user's Synbad data directory and runs the selected
+role as a child process. On Windows it extracts the executables and their
+runtime DLLs directly from the MSI without running the installer.
 Synbad currently pins
 **[Deskflow v1.17.0](https://github.com/deskflow/deskflow/releases/tag/v1.17.0)**
 because it's the last upstream release that ships a Linux build compatible
 with Ubuntu 24.04's Qt 6.4 — Deskflow 1.19+ target Qt 6.7 / 6.8.
 
-The downloaded `deskflow-core` is the CLI binary, but it's still linked
-against (non-GUI parts of) Qt 6, plus libei and libportal. On Ubuntu 24.04 /
-Debian 12 you'll need:
+The Linux binaries still link against parts of Qt 6, libei and libportal.
+On Ubuntu 24.04 / Debian 12 you'll need:
 
 ```sh
 sudo apt install libqt6core6t64 libqt6dbus6t64 libqt6xml6t64 libei1 libportal1
