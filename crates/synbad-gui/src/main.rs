@@ -1,3 +1,5 @@
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 //! `synbad-gui` — egui-based configuration and status UI for Synbad.
 
 use std::sync::{Arc, Mutex};
@@ -5,6 +7,7 @@ use std::sync::{Arc, Mutex};
 use tracing_subscriber::EnvFilter;
 
 mod app;
+mod icons;
 mod ipc_thread;
 mod layout_editor;
 mod monitors;
@@ -60,59 +63,41 @@ fn main() -> eframe::Result<()> {
         })
     };
 
-    let show_rx = match single_instance::acquire(
+    let (_guard, show_rx) = match single_instance::acquire(
         single_instance::default_socket_path(),
         repaint_for_instance,
     ) {
-        single_instance::AcquireResult::Acquired(guard, rx) => {
-            // Leak the guard so its Drop (socket cleanup) runs only on
-            // process exit. Dropping mid-run would race with our own
-            // listener thread.
-            Box::leak(Box::new(guard));
-            Some(rx)
-        }
+        single_instance::AcquireResult::Acquired(guard, rx) => (Some(guard), Some(rx)),
         single_instance::AcquireResult::Forwarded => {
             tracing::info!("another synbad-gui is running — raised existing window");
             return Ok(());
         }
-        single_instance::AcquireResult::Unsupported => None,
+        single_instance::AcquireResult::Unsupported => (None, None),
     };
 
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Synbad")
-            .with_icon(app::theme::icon())
+            // Match synbad.desktop on Wayland and StartupWMClass on X11.
+            .with_app_id("synbad")
+            .with_icon(icons::window())
             .with_inner_size([1040.0, 720.0])
             .with_min_inner_size([640.0, 420.0]),
         ..Default::default()
     };
 
-    // Install the tray first so its event loop (GTK on Linux) is up before
-    // eframe takes the main thread. The handle must outlive `run_native`.
-    let tray_handle = tray::install();
-    let has_tray = tray_handle.is_some();
-
-    let result = eframe::run_native(
+    eframe::run_native(
         "Synbad",
         options,
         Box::new(move |cc| {
-            // Now that eframe has the egui context, plug the real repaint
-            // hook into every background source that needs to wake the UI
-            // loop: the single-instance listener (SHOW pings from a second
-            // launcher) and the tray menu handler (clicks that arrive
-            // while the window is hidden in close-to-tray — without the
-            // wake-up, Show/Quit would never reach `update()`).
+            // Wake the event loop for launcher clicks even while hidden.
             let egui_ctx = cc.egui_ctx.clone();
             let repaint: RepaintFn = Arc::new(move || egui_ctx.request_repaint());
-            *repaint_slot.lock().unwrap() = Some(repaint.clone());
-            tray::set_repaint(repaint);
-            Box::new(SynbadApp::new(cc, has_tray, show_rx))
+            *repaint_slot.lock().unwrap() = Some(repaint);
+            // AppKit status items must be created on the main thread after
+            // the event loop starts. Keep the handle with the app.
+            let tray = tray::install(cc.egui_ctx.clone());
+            Box::new(SynbadApp::new(cc, tray, show_rx))
         }),
-    );
-
-    // Keep the tray alive until eframe returns; binding holds it past the
-    // call above so the OS handle (when the `tray` feature is enabled)
-    // outlives the event loop.
-    let _keep_alive = tray_handle;
-    result
+    )
 }

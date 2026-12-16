@@ -14,8 +14,8 @@
 //! instance is alive — we forward the SHOW and exit. A stale socket
 //! (bind fails, connect fails) is removed and retried.
 //!
-//! On Windows this module is a no-op stub: the user is on Linux/macOS
-//! today, and a named-pipe equivalent can be added when needed.
+//! Windows uses a session-local auto-reset event. Opening an existing
+//! event signals the original GUI to restore its window.
 
 use std::path::PathBuf;
 
@@ -23,13 +23,9 @@ use std::path::PathBuf;
 pub enum AcquireResult {
     /// We're the only running instance. The guard must outlive the GUI —
     /// dropping it removes the socket.
-    // Constructed only by the Unix `acquire`; the Windows stub returns
-    // `Unsupported`, so the variants look unused under `#[cfg(windows)]`.
-    #[cfg_attr(not(unix), allow(dead_code))]
     Acquired(Guard, crossbeam_channel::Receiver<()>),
     /// Another instance is already running and we forwarded a SHOW ping
     /// to it. The caller should exit cleanly.
-    #[cfg_attr(not(unix), allow(dead_code))]
     Forwarded,
     /// Single-instance enforcement isn't available on this platform or
     /// the lock socket couldn't be set up. Caller proceeds as if there
@@ -140,15 +136,58 @@ fn listen(
     }
 }
 
-#[cfg(not(unix))]
+#[cfg(windows)]
 pub fn acquire(
     _socket_path: PathBuf,
-    _repaint: std::sync::Arc<dyn Fn() + Send + Sync>,
+    repaint: std::sync::Arc<dyn Fn() + Send + Sync>,
 ) -> AcquireResult {
-    // Windows path: a named-pipe equivalent isn't wired up yet. Returning
-    // Unsupported preserves the pre-existing "no guard" behaviour, which
-    // matches what users on Windows have today.
-    AcquireResult::Unsupported
+    use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
+    use windows_sys::Win32::Foundation::{GetLastError, ERROR_ALREADY_EXISTS, WAIT_OBJECT_0};
+    use windows_sys::Win32::System::Threading::{
+        CreateEventW, SetEvent, WaitForSingleObject, INFINITE,
+    };
+
+    // SAFETY: The name is static and NUL-terminated. The returned event
+    // handle is owned by this process, including when it already existed.
+    let raw = unsafe {
+        CreateEventW(
+            std::ptr::null(),
+            0,
+            0,
+            windows_sys::w!("Local\\dev.synbad.synbad.Show"),
+        )
+    };
+    if raw.is_null() {
+        tracing::warn!(
+            "cannot create Synbad window event: {}",
+            std::io::Error::last_os_error()
+        );
+        return AcquireResult::Unsupported;
+    }
+    // SAFETY: Capture the status before any other Windows call and adopt
+    // the valid handle exactly once. The listener owns it until exit.
+    let existing = unsafe { GetLastError() } == ERROR_ALREADY_EXISTS;
+    let event = unsafe { OwnedHandle::from_raw_handle(raw) };
+    if existing {
+        // SAFETY: event remains open until after SetEvent returns.
+        return if unsafe { SetEvent(event.as_raw_handle()) } != 0 {
+            AcquireResult::Forwarded
+        } else {
+            AcquireResult::Unsupported
+        };
+    }
+
+    let (tx, rx) = crossbeam_channel::unbounded();
+    std::thread::spawn(move || {
+        // SAFETY: This thread owns the event for the entire wait.
+        while unsafe { WaitForSingleObject(event.as_raw_handle(), INFINITE) } == WAIT_OBJECT_0 {
+            if tx.send(()).is_err() {
+                break;
+            }
+            repaint();
+        }
+    });
+    AcquireResult::Acquired(Guard {}, rx)
 }
 
 /// Default path for the GUI's single-instance socket. Per-user via

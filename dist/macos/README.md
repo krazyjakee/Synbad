@@ -9,6 +9,10 @@ brew install cmake ninja qt openssl@3 opus pkg-config librsvg
 bash dist/macos/install.sh
 ```
 
+The installer selects Rust 1.98.0 to match the macOS release builds.
+For a standalone GUI build use `cargo +1.98.0 build -p synbad-gui --features tray`.
+The current winit dependency pulls in objc2 0.4, which fails with Rust 1.100.
+
 The pinned Deskflow 1.17 Core must be linked with a macOS 12–15 SDK.
 Building it with the macOS 26 SDK causes multi-second mouse and keyboard
 lag, even when the deployment target remains 12.0

@@ -7,24 +7,43 @@
 
 set -euo pipefail
 
-REPO_ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")"/../.. && pwd)"
+INSTALL_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 BIN_DIR="${HOME}/.local/bin"
+DATA_DIR="${XDG_DATA_HOME:-${HOME}/.local/share}"
 SYSTEMD_USER_DIR="${XDG_CONFIG_HOME:-${HOME}/.config}/systemd/user"
 
-echo "[synbad] building release binaries"
-cd "${REPO_ROOT}"
-cargo build --release -p synbadd -p synbad-gui
+if [[ -d "$INSTALL_DIR/icons" ]]; then
+    # Prebuilt tarball.
+    binaries="$INSTALL_DIR/.."
+    icons="$INSTALL_DIR/icons"
+else
+    echo "[synbad] building release binaries"
+    cd "$INSTALL_DIR/../.."
+    cargo build --release --target-dir target -p synbadd -p synbad-gui --features synbad-gui/tray
+    binaries=target/release
+    icons=assets/png
+fi
 
 echo "[synbad] installing binaries to ${BIN_DIR}"
 mkdir -p "${BIN_DIR}"
-install -m 755 target/release/synbadd "${BIN_DIR}/synbadd"
-install -m 755 target/release/synbad-gui "${BIN_DIR}/synbad-gui"
+install -m 755 "$binaries/synbadd" "${BIN_DIR}/synbadd"
+install -m 755 "$binaries/synbad-gui" "${BIN_DIR}/synbad-gui"
+
+echo "[synbad] installing desktop launcher and icons"
+for size in 16 24 32 48 64 128 256 512; do
+    install -Dm644 "$icons/synbad-$size.png" \
+        "$DATA_DIR/icons/hicolor/${size}x${size}/apps/synbad.png"
+done
+mkdir -p "$DATA_DIR/applications"
+# Desktop sessions don't necessarily put ~/.local/bin on PATH.
+sed "s#^Exec=.*#Exec=\"$BIN_DIR/synbad-gui\"#" "$INSTALL_DIR/synbad.desktop" \
+    > "$DATA_DIR/applications/synbad.desktop"
 
 echo "[synbad] installing systemd user unit"
 mkdir -p "${SYSTEMD_USER_DIR}"
 # The shipped unit points at the .deb's /usr/bin; retarget it at our copy.
 sed "s#^ExecStart=.*#ExecStart=${BIN_DIR}/synbadd#" \
-    "${REPO_ROOT}/dist/linux/synbadd.service" >"${SYSTEMD_USER_DIR}/synbadd.service"
+    "$INSTALL_DIR/synbadd.service" >"${SYSTEMD_USER_DIR}/synbadd.service"
 chmod 644 "${SYSTEMD_USER_DIR}/synbadd.service"
 
 # `daemon-reload` so systemd picks up the new unit; `enable --now` makes it

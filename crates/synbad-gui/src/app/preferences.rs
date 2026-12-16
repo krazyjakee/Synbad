@@ -32,10 +32,12 @@ impl SynbadApp {
             });
             note(
                 ui,
-                if self.has_tray {
-                    "Closing this window keeps Synbad in the tray. Quit stops sharing."
-                } else {
+                if self.tray.is_none() {
                     "Closing this window quits Synbad and stops sharing."
+                } else if cfg!(target_os = "macos") {
+                    "Closing this window keeps Synbad in the menu bar. Choose Quit Synbad to stop sharing."
+                } else {
+                    "Closing this window keeps Synbad in the tray. Choose Quit Synbad to stop sharing."
                 },
             );
         });

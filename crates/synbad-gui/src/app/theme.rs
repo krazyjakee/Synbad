@@ -154,20 +154,6 @@ pub fn badge(ui: &mut Ui, text: &str, color: C) {
     });
 }
 
-pub fn mark(p: &Painter, center: Pos2, size: f32) {
-    let rect = Rect::from_center_size(center, vec2(size, size));
-    p.rect_filled(rect, size * 0.25, BRAND);
-    for (x, y, col) in [(0.15, 0.23, LILAC), (0.39, 0.42, C::WHITE)] {
-        let a = rect.min + vec2(x, y) * size;
-        p.rect_filled(Rect::from_min_size(a, vec2(0.46, 0.31) * size), 2., col);
-        let b = a + vec2(0.23, 0.34) * size;
-        p.line_segment(
-            [b - vec2(size * 0.1, 0.), b + vec2(size * 0.1, 0.)],
-            Stroke::new(1.5_f32, col),
-        );
-    }
-}
-
 fn symbol(p: &Painter, o: Pos2, tab: Tab, col: C) {
     let s = Stroke::new(1.7_f32, col);
     let line = |x, y, u, v| {
@@ -247,35 +233,4 @@ pub fn nav_item(ui: &mut Ui, tab: Tab, label: &str, selected: bool) -> Response 
         color,
     );
     response.on_hover_cursor(egui::CursorIcon::PointingHand)
-}
-
-/// Small raster variant of the two-screen mark for native window and tray APIs.
-pub fn icon() -> egui::IconData {
-    const SIZE: u32 = 32;
-    let mut rgba = Vec::with_capacity((SIZE * SIZE * 4) as usize);
-    for y in 0..SIZE {
-        for x in 0..SIZE {
-            let dx = x.abs_diff(x.clamp(7, 24));
-            let dy = y.abs_diff(y.clamp(7, 24));
-            let color = if dx * dx + dy * dy > 49 {
-                C::TRANSPARENT
-            } else if ((13..27).contains(&x) && (14..24).contains(&y))
-                || ((17..23).contains(&x) && y == 25)
-            {
-                C::WHITE
-            } else if ((5..19).contains(&x) && (7..17).contains(&y))
-                || ((9..15).contains(&x) && y == 18)
-            {
-                LILAC
-            } else {
-                BRAND
-            };
-            rgba.extend_from_slice(&color.to_array());
-        }
-    }
-    egui::IconData {
-        rgba,
-        width: SIZE,
-        height: SIZE,
-    }
 }

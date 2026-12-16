@@ -35,7 +35,6 @@ jobs:
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
             archive: tar.gz
-            gui_features: tray
             daemon_features: ""
             # mold is ~3x faster than ld on our final binary link; the flag is
             # gcc-style and only applies to Linux. Putting it on the matrix row
@@ -45,37 +44,37 @@ jobs:
           - os: macos-15-intel
             target: x86_64-apple-darwin
             archive: tar.gz
-            gui_features: ""
             daemon_features: ""
             rustflags: ""
           - os: macos-15
             target: aarch64-apple-darwin
             archive: tar.gz
-            gui_features: ""
             daemon_features: ""
             rustflags: ""
           - os: windows-latest
             target: x86_64-pc-windows-msvc
             archive: zip
-            gui_features: ""
             daemon_features: sevenz
             rustflags: ""
     env:
       RUSTFLAGS: ${{ matrix.rustflags }}
+      RUSTUP_TOOLCHAIN: ${{ startsWith(matrix.os, 'macos') && '1.98.0' || 'stable' }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.tag || github.ref }}
 
-      - uses: dtolnay/rust-toolchain@stable
+      # objc2 0.4 (winit) fails to compile on macOS with Rust 1.100.
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: ${{ env.RUSTUP_TOOLCHAIN }}
           targets: ${{ matrix.target }}
 
       - name: Install Linux deps
         if: runner.os == 'Linux'
         uses: awalsh128/cache-apt-pkgs-action@v1
         with:
-          packages: libgtk-3-dev libxdo-dev libayatana-appindicator3-dev libasound2-dev librsvg2-bin file desktop-file-utils mold
+          packages: libgtk-3-dev libxdo-dev libayatana-appindicator3-dev libasound2-dev file desktop-file-utils mold
           version: release-v1
 
       # cache-apt-pkgs-action reports success even when apt fails to fetch
@@ -90,7 +89,7 @@ jobs:
           set -uo pipefail
           if pkg-config --exists gtk+-3.0 glib-2.0 alsa ayatana-appindicator3-0.1 \
              && test -f /usr/include/xdo.h \
-             && command -v mold rsvg-convert desktop-file-validate file >/dev/null; then
+             && command -v mold desktop-file-validate file >/dev/null; then
             echo "Linux deps present"
             exit 0
           fi
@@ -98,7 +97,7 @@ jobs:
           set -e
           sudo apt-get update
           sudo apt-get install -y libgtk-3-dev libxdo-dev libayatana-appindicator3-dev \
-            libasound2-dev librsvg2-bin file desktop-file-utils mold
+            libasound2-dev file desktop-file-utils mold
 
       - name: Cache Homebrew downloads
         if: runner.os == 'macOS'
@@ -133,19 +132,12 @@ jobs:
           # serde, etc.) only get walked once. Multi-package selection requires
           # pkg-qualified feature syntax ("synbadd/sevenz" rather than just
           # "sevenz"), which is fine under the workspace's resolver = "2".
-          feats=""
+          feats="synbad-gui/tray"
           if [ -n "${{ matrix.daemon_features }}" ]; then
-            feats="synbadd/${{ matrix.daemon_features }}"
+            feats="$feats,synbadd/${{ matrix.daemon_features }}"
           fi
-          if [ -n "${{ matrix.gui_features }}" ]; then
-            [ -n "$feats" ] && feats="$feats,"
-            feats="${feats}synbad-gui/${{ matrix.gui_features }}"
-          fi
-          args=(build --release --target "${{ matrix.target }}" -p synbadd -p synbad-gui)
-          if [ -n "$feats" ]; then
-            args+=(--features "$feats")
-          fi
-          cargo "${args[@]}"
+          cargo build --locked --release --target "${{ matrix.target }}" \
+            -p synbadd -p synbad-gui --features "$feats"
 
       - name: Stage artifacts
         id: stage
@@ -165,7 +157,12 @@ jobs:
           cp README.md LICENSE "dist/${stage}/"
           # Installer + service files
           case "${{ runner.os }}" in
-            Linux)   cp -r dist/linux   "dist/${stage}/install" ;;
+            Linux)
+              desktop-file-validate dist/linux/synbad.desktop
+              cp -r dist/linux "dist/${stage}/install"
+              mkdir "dist/${stage}/install/icons"
+              cp assets/png/synbad-*.png "dist/${stage}/install/icons/"
+              ;;
             macOS)   cp -r dist/macos   "dist/${stage}/install" ;;
             Windows) cp -r dist/windows "dist/${stage}/install" ;;
           esac
@@ -183,10 +180,9 @@ jobs:
           [ "$core_arch" != aarch64 ] || core_arch=arm64
           bash dist/macos/build-core.sh dist/core-native "$core_arch"
 
-      - name: Generate icons (Linux/macOS)
-        if: runner.os != 'Windows'
-        shell: bash
-        run: bash assets/scripts/generate-icons.sh
+      - name: Generate bundle icon (macOS)
+        if: runner.os == 'macOS'
+        run: bash assets/scripts/generate-icons.sh --icns
 
       - name: Build .app + .dmg (macOS)
         if: runner.os == 'macOS'
@@ -253,8 +249,6 @@ jobs:
         run: python3 dist/macos/verify-update.py dist '${{ steps.stage.outputs.version }}' '${{ matrix.target }}'
 
       # --- Native installers ----------------------------------------------
-      # Raster + per-platform icons (.ico / .icns) are produced from the SVG
-      # master on demand; we don't commit the binary outputs.
       - name: Install cargo-deb + AppImage tools (Linux)
         if: runner.os == 'Linux'
         uses: taiki-e/install-action@v2
@@ -318,23 +312,6 @@ jobs:
           ARCH=x86_64 /tmp/appimagetool "$appdir" "$out"
           shasum -a 256 "$out" > "${out}.sha256"
 
-      - name: Generate icon (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          # ImageMagick is preinstalled on windows-latest. The SVG -> ICO step
-          # is the only thing we need from the icon pipeline; the bash script
-          # uses tools we don't have here.
-          $sizes = 16, 32, 48, 64, 128, 256
-          $pngs = @()
-          foreach ($s in $sizes) {
-            $out = "assets\synbad-$s.png"
-            magick -background none -density 384 assets\icon.svg `
-              -resize "${s}x${s}" $out
-            $pngs += $out
-          }
-          magick @pngs assets\synbad.ico
-
       - name: Build .msi (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -350,6 +327,10 @@ jobs:
             $msiVersion = '0.0.0'
           }
           $target = "target\${{ matrix.target }}\release"
+          foreach ($exe in 'synbad-gui.exe', 'synbadd.exe') {
+            $file = Get-Item (Join-Path $target $exe)
+            if ($file.VersionInfo.ProductName -ne 'Synbad') { throw "Missing resources in $exe" }
+          }
           $candle = Join-Path $env:WIX 'bin\candle.exe'
           $light  = Join-Path $env:WIX 'bin\light.exe'
           & $candle -arch x64 `

@@ -31,9 +31,10 @@ impl SynbadApp {
                     ui.set_enabled(!modal);
                     ui.horizontal(|ui| {
                         ui.add_space(6.);
-                        let (rect, _) =
-                            ui.allocate_exact_size(vec2(32., 32.), egui::Sense::hover());
-                        mark(ui.painter(), rect.center(), 32.);
+                        let icon = self
+                            .sidebar_icon
+                            .get_or_insert_with(|| crate::icons::sidebar(ctx));
+                        ui.image((icon.id(), vec2(32., 32.)));
                         ui.label(RichText::new("Synbad").size(23.).strong().color(C::WHITE));
                     });
                     ui.add_space(22.);

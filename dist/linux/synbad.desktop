@@ -9,4 +9,4 @@ Terminal=false
 Categories=Network;
 Keywords=keyboard;mouse;clipboard;sharing;kvm;synergy;deskflow;
 StartupNotify=true
-StartupWMClass=synbad-gui
+StartupWMClass=synbad

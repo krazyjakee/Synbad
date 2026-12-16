@@ -17,9 +17,7 @@ Cargo.lock.orig
 /run/
 synbad.conf.local
 
-# Generated brand assets (regenerate with assets/scripts/generate-icons.sh)
-/assets/png/
-/assets/synbad.ico
+# Temporary macOS packaging outputs
 /assets/synbad.icns
 /assets/synbad.iconset/
 

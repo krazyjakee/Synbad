@@ -1,4 +1,5 @@
 [package]
+build = "../../dist/windows/build.rs"
 name = "synbad-gui"
 version.workspace = true
 edition.workspace = true
@@ -6,6 +7,9 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 description = "Synbad GUI — supervisor and tray UI for keyboard/mouse/clipboard sharing."
+
+[build-dependencies]
+winresource = { version = "0.1.34", default-features = false }
 
 [dependencies]
 synbad-config = { path = "../synbad-config" }
@@ -29,11 +33,12 @@ tray-icon = { version = "0.13", optional = true }
 # before eframe.run_native would panic when eframe tries to make its own.
 display-info = "0.5"
 
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
+
 [target.'cfg(target_os = "linux")'.dependencies]
-# tray-icon on Linux is driven by GTK + appindicator. We need our own gtk dep
-# (matching tray-icon's vendored version) so we can spawn the GTK main loop
-# on a dedicated thread, since eframe uses winit and never runs gtk::main()
-# itself.
+# Use the native indicator API for Synbad's panel identity and tooltip.
+libappindicator = { version = "0.9", optional = true }
 gtk = { version = "0.18", optional = true }
 # Direct RandR access for monitor enumeration on X11. display-info's X11
 # path sends RRGetScreenResources, which forces Xorg to re-probe every
@@ -43,7 +48,7 @@ xcb = { version = "1.7", features = ["randr"] }
 
 [features]
 default = []
-tray = ["dep:tray-icon", "dep:gtk"]
+tray = ["dep:tray-icon", "dep:gtk", "dep:libappindicator"]
 
 # `cargo deb` reads this section to build a .deb that bundles both binaries,
 # the systemd user unit, and a desktop entry. Paths under `target/release/`
@@ -70,10 +75,13 @@ assets = [
     ["target/release/synbadd", "usr/bin/synbadd", "755"],
     ["../../dist/linux/synbad.desktop", "usr/share/applications/synbad.desktop", "644"],
     ["../../dist/linux/synbadd.service", "usr/lib/systemd/user/synbadd.service", "644"],
+    ["../../assets/png/synbad-512.png", "usr/share/icons/hicolor/512x512/apps/synbad.png", "644"],
     ["../../assets/png/synbad-256.png", "usr/share/icons/hicolor/256x256/apps/synbad.png", "644"],
     ["../../assets/png/synbad-128.png", "usr/share/icons/hicolor/128x128/apps/synbad.png", "644"],
     ["../../assets/png/synbad-64.png",  "usr/share/icons/hicolor/64x64/apps/synbad.png",   "644"],
     ["../../assets/png/synbad-48.png",  "usr/share/icons/hicolor/48x48/apps/synbad.png",   "644"],
     ["../../assets/png/synbad-32.png",  "usr/share/icons/hicolor/32x32/apps/synbad.png",   "644"],
+    ["../../assets/png/synbad-24.png",  "usr/share/icons/hicolor/24x24/apps/synbad.png",   "644"],
+    ["../../assets/png/synbad-16.png",  "usr/share/icons/hicolor/16x16/apps/synbad.png",   "644"],
     ["../../README.md", "usr/share/doc/synbad/README.md", "644"],
 ]

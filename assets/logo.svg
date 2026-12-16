@@ -1,42 +1,34 @@
-<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 200" width="720" height="200" role="img" aria-label="Synbad">
   <title>Synbad</title>
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#7c3aed"/>
-      <stop offset="100%" stop-color="#2563eb"/>
-    </linearGradient>
-    <linearGradient id="screenA" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.98"/>
-      <stop offset="100%" stop-color="#e0e7ff" stop-opacity="0.92"/>
-    </linearGradient>
-    <linearGradient id="screenB" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.85"/>
-      <stop offset="100%" stop-color="#c7d2fe" stop-opacity="0.78"/>
-    </linearGradient>
     <linearGradient id="wordmark" x1="0" y1="0" x2="1" y2="0">
       <stop offset="0%" stop-color="#7c3aed"/>
       <stop offset="100%" stop-color="#2563eb"/>
     </linearGradient>
   </defs>
 
-  <!-- mark (scaled copy of icon, no background) -->
-  <g transform="translate(20,20) scale(0.625)">
-    <rect width="256" height="256" rx="56" fill="url(#bg)"/>
-    <g>
-      <rect x="40" y="66" width="116" height="80" rx="10" fill="url(#screenA)"/>
-      <rect x="86" y="146" width="24" height="8" fill="#ffffff" fill-opacity="0.9"/>
-      <rect x="74" y="152" width="48" height="6" rx="2" fill="#ffffff" fill-opacity="0.9"/>
-      <path d="M118 112 L132 122 L124 124 L122 134 Z" fill="#7c3aed"/>
-    </g>
-    <g>
-      <rect x="100" y="110" width="116" height="80" rx="10" fill="url(#screenB)"/>
-      <rect x="146" y="190" width="24" height="8" fill="#ffffff" fill-opacity="0.95"/>
-      <rect x="134" y="196" width="48" height="6" rx="2" fill="#ffffff" fill-opacity="0.95"/>
-      <path d="M118 132 L132 142 L124 144 L122 154 Z" fill="#2563eb" opacity="0.85"/>
+  <!-- Inline the app mark so the logo works in Markdown image proxies. -->
+  <g transform="translate(20,20) scale(5)">
+    <defs>
+      <linearGradient id="tile" x2="1" y2="1">
+        <stop stop-color="#7c3aed"/>
+        <stop offset=".5" stop-color="#5e43d5"/>
+        <stop offset="1" stop-color="#2563eb"/>
+      </linearGradient>
+      <linearGradient id="rear" x2="0" y2="1">
+        <stop stop-color="#ddd9ff"/>
+        <stop offset="1" stop-color="#afa7ff"/>
+      </linearGradient>
+    </defs>
+    <rect width="32" height="32" rx="7.5" fill="url(#tile)"/>
+    <!-- Leave a clear gutter between the displays even at 16 px. -->
+    <path fill="url(#rear)" d="M6 6h12a2 2 0 0 1 2 2v2h-6a4 4 0 0 0-4 4v2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z"/>
+    <rect x="6" y="18" width="4" height="2" rx="1" fill="#bfb8ff"/>
+    <g fill="#fff">
+      <rect x="12" y="12" width="16" height="10" rx="2"/>
+      <rect x="16" y="24" width="8" height="2" rx="1"/>
     </g>
   </g>
-
   <!-- wordmark -->
   <g transform="translate(200,0)">
     <text x="0" y="118"

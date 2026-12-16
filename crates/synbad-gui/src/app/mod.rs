@@ -105,7 +105,8 @@ pub struct SynbadApp {
     pub(super) local_fingerprint: Option<String>,
 
     /// Tray installed → close button minimizes to tray instead of exiting.
-    pub(super) has_tray: bool,
+    tray: Option<tray::TrayHandle>,
+    sidebar_icon: Option<egui::TextureHandle>,
     /// User explicitly chose Quit (via tray or future menu item). Lets us
     /// distinguish a real exit from a close-to-tray click.
     pub(super) quitting: bool,
@@ -182,7 +183,7 @@ fn state_is_linked(state: &DaemonState, tail: &[String]) -> bool {
 impl SynbadApp {
     pub fn new(
         cc: &CreationContext<'_>,
-        has_tray: bool,
+        tray: Option<tray::TrayHandle>,
         show_rx: Option<crossbeam_channel::Receiver<()>>,
     ) -> Self {
         let egui_ctx = cc.egui_ctx.clone();
@@ -190,12 +191,12 @@ impl SynbadApp {
         let repaint: Arc<dyn Fn() + Send + Sync> = Arc::new(move || egui_ctx.request_repaint());
         let ipc = ipc_thread::spawn(paths::ipc_socket(), repaint);
 
-        Self::with_ipc(ipc, has_tray, show_rx, monitors::enumerate())
+        Self::with_ipc(ipc, tray, show_rx, monitors::enumerate())
     }
 
     fn with_ipc(
         ipc: IpcHandle,
-        has_tray: bool,
+        tray: Option<tray::TrayHandle>,
         show_rx: Option<crossbeam_channel::Receiver<()>>,
         local_monitors: Vec<MonitorInfo>,
     ) -> Self {
@@ -230,7 +231,8 @@ impl SynbadApp {
             pending_pairings: Vec::new(),
             local_machine_id: None,
             local_fingerprint: None,
-            has_tray,
+            tray,
+            sidebar_icon: None,
             quitting: false,
             daemon_shutdown_sent: false,
             show_rx,
@@ -248,6 +250,29 @@ impl SynbadApp {
         }
     }
 
+    // Match winit's default Linux backend selection, including nested
+    // compositors whose display names don't contain the word "wayland".
+    fn uses_wayland() -> bool {
+        cfg!(target_os = "linux")
+            && ["WAYLAND_DISPLAY", "WAYLAND_SOCKET"]
+                .iter()
+                .any(|name| std::env::var_os(name).is_some_and(|s| !s.is_empty()))
+    }
+
+    fn show_window(ctx: &egui::Context) {
+        if Self::uses_wayland() {
+            // Wayland leaves activation to the compositor. winit uses
+            // xdg-activation for attention requests and ignores Focus.
+            ctx.send_viewport_cmd(egui::ViewportCommand::RequestUserAttention(
+                egui::UserAttentionType::Informational,
+            ));
+        } else {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+            ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+        }
+    }
+
     /// Drain SHOW pings from the single-instance listener and raise the
     /// window for each one. Always called in the update loop so a second
     /// launcher click immediately surfaces this process.
@@ -260,26 +285,24 @@ impl SynbadApp {
             raised = true;
         }
         if raised {
-            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
-            ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+            Self::show_window(ctx);
         }
     }
 
     fn drain_tray(&mut self, ctx: &egui::Context) {
-        if !self.has_tray {
-            return;
-        }
-        while let Some(id) = tray::try_recv_menu_id() {
+        while let Some(id) = self
+            .tray
+            .as_ref()
+            .and_then(tray::TrayHandle::try_recv_menu_id)
+        {
             match id.as_str() {
                 tray::MENU_ID_SHOW => {
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                    Self::show_window(ctx);
                 }
                 tray::MENU_ID_CHECK_UPDATES => {
                     // Bring the window forward so the user sees the modal
                     // even if they clicked from a hidden/minimized state.
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+                    Self::show_window(ctx);
                     self.open_update_dialog(ctx);
                 }
                 tray::MENU_ID_QUIT => {
@@ -311,17 +334,23 @@ impl SynbadApp {
     /// with us so a GUI-spawned `synbadd` doesn't linger.
     fn handle_close(&mut self, ctx: &egui::Context) {
         let close_requested = ctx.input(|i| i.viewport().close_requested());
-        if self.has_tray && !self.quitting {
+        if self.tray.is_some() && !self.quitting {
             if close_requested {
                 ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-                ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+                // Wayland ignores Visible(false). Minimize so the user
+                // can also restore the window from the desktop switcher.
+                ctx.send_viewport_cmd(if Self::uses_wayland() {
+                    egui::ViewportCommand::Minimized(true)
+                } else {
+                    egui::ViewportCommand::Visible(false)
+                });
             }
             return;
         }
         if close_requested || self.quitting {
             if self.dirty() || self.busy() {
                 ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-                ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+                Self::show_window(ctx);
                 self.confirm_exit = true;
                 self.quitting = false;
                 return;
@@ -814,7 +843,7 @@ mod tests {
             logs: Default::default(),
             daemon_wanted: Arc::new(AtomicBool::new(true)),
         };
-        let mut app = SynbadApp::with_ipc(ipc, false, None, vec![]);
+        let mut app = SynbadApp::with_ipc(ipc, None, None, vec![]);
         app.connected = true;
         (app, commands)
     }

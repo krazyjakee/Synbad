@@ -4,27 +4,32 @@
 
 # Synbad brand assets
 
-Vector masters live here; raster outputs are generated on demand by
-[`scripts/generate-icons.sh`](scripts/generate-icons.sh) and committed only
-when needed by platform packaging (e.g. `synbad.ico` for Windows, `synbad.icns`
-for the macOS bundle).
+The runtime artwork is checked in so a clean Cargo build and the native
+installers use the same mark. Keep the gap between displays legible at 16 px.
 
-| File | Purpose |
-|------|---------|
-| [`icon.svg`](icon.svg) | Square mark — app icon, tray icon, favicon source |
-| [`logo.svg`](logo.svg) | Mark + wordmark — README hero, site header |
-| [`scripts/generate-icons.sh`](scripts/generate-icons.sh) | Rasterize to PNG/ICO/ICNS |
-| `png/` | Generated PNGs at standard sizes (not committed; output of the script) |
+| File | Where it appears |
+|------|------------------|
+| [icon.svg](icon.svg) | Master for the two-screen app icon and [site favicon](../site/mark.svg) |
+| [macos.svg](macos.svg) | Inset version for Finder and the Dock |
+| [menu-template.svg](menu-template.svg) | Transparent 18-point mask tinted by the macOS menu bar |
+| [png/](png/) | Linux desktop, panel, native windows, Dock and sidebar |
+| [synbad.ico](synbad.ico) | Windows executables, taskbar, notification area and MSI |
+| [logo.svg](logo.svg) | Mark and wordmark for documentation |
 
 ## Regenerating
 
+Install `librsvg2-bin` and `icoutils` on Linux or WSL, or `librsvg` and
+`icoutils` with Homebrew. Run the generator from the repository root and
+include the updated PNG and ICO files with changes to the vector masters. Keep the inline mark in `logo.svg` in sync for Markdown previews.
+
 ```sh
-# Install at least one renderer:
-#   Linux:   sudo apt install librsvg2-bin icoutils   (or imagemagick)
-#   macOS:   brew install librsvg                     (iconutil ships with Xcode)
-#   Windows: use Inkscape, or run this script in WSL
 bash assets/scripts/generate-icons.sh
+cargo test -p synbad-gui --features tray icons::
 ```
+
+On macOS, `bash assets/scripts/generate-icons.sh --icns` creates the 1× and
+2× representations for the app bundle using `iconutil`. The release workflow
+and local installer run this before signing.
 
 ## Brand colors
 
@@ -32,6 +37,7 @@ bash assets/scripts/generate-icons.sh
 |--------------|-----------|-----|
 | Primary 600  | `#7c3aed` | Brand gradient start (violet) |
 | Primary 700  | `#2563eb` | Brand gradient end (blue) |
+| Accent       | `#5e43d5` | Tile midpoint and active navigation |
 | Surface      | `#ffffff` | Screen fills on the mark |
 | Ink          | `#0f172a` | Body text on light backgrounds |
 | Muted        | `#475569` | Secondary text / taglines |

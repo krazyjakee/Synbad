@@ -98,8 +98,12 @@ your draft. **Overwrite** replaces those incoming settings with your draft.
   configuration previews.
 - **Computers** shows paired computers even while offline. **Forget**
   removes trust. Remove the corresponding tile separately in **Layout**.
-- With the tray enabled, closing the window hides it. Choose **Quit** from
-  the tray to stop sharing. Without a tray, closing the window quits.
+- Closing the window keeps Synbad running when the tray is available.
+  Choose **Show Synbad** or **Quit Synbad** from the macOS menu bar or
+  Linux panel. On Windows, click the notification icon to reopen the
+  window or right-click for the menu. On Wayland, the desktop may highlight
+  the minimized window for you to select. Quitting stops sharing. If the
+  tray fails to start, closing the window quits Synbad.
 
 ## Automatic reconnection
 

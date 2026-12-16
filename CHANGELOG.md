@@ -17,6 +17,14 @@ All notable changes to Synbad land here. Format follows
 - The bundled macOS Core now reclaims consumed stream data during sustained
   reads that cross buffer boundaries.
 
+### Changed
+- The desktop launcher, window, taskbar and sidebar share a clearer two-screen
+  icon. The macOS Dock has an inset icon and the menu bar adapts to light
+  and dark backgrounds.
+- macOS and Windows releases now include the tray menu. Closing the window
+  keeps sharing active. Choose **Quit Synbad** to stop sharing. Reopening
+  Synbad on Windows restores the existing window.
+
 ## [0.1.14] - 2026-12-04
 
 ### Fixed

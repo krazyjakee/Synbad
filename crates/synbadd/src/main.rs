@@ -1,3 +1,5 @@
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 //! `synbadd` — Synbad background daemon.
 //!
 //! Owns the Synbad config on disk, supervises the Synergy Core child

@@ -18,10 +18,12 @@ if [ "$(sysctl -n hw.optional.arm64 2>/dev/null || true)" = 1 ]; then
   core_arch=arm64
   rust_target=aarch64-apple-darwin
 fi
-rustup target add "$rust_target"
+# Keep the macOS toolchain aligned with release.yml (winit's objc2 0.4).
+export RUSTUP_TOOLCHAIN=1.98.0
+rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target "$rust_target"
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
-cargo build --release --target-dir "$stage/target" --target "$rust_target" -p synbadd -p synbad-gui
+cargo build --release --target-dir "$stage/target" --target "$rust_target" -p synbadd -p synbad-gui --features synbad-gui/tray
 bash dist/macos/build-core.sh "$stage/core" "$core_arch"
 app="$stage/Synbad.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
@@ -31,7 +33,7 @@ cp "$stage/core/DESKFLOW-LICENSE" "$app/Contents/Resources/"
 cp "$stage/core/DESKFLOW-LICENSE-EXCEPTION" "$app/Contents/Resources/"
 version="$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -n 1)"
 sed "s/@VERSION@/$version/g" dist/macos/Info.plist > "$app/Contents/Info.plist"
-bash assets/scripts/generate-icons.sh
+bash assets/scripts/generate-icons.sh --icns
 cp assets/synbad.icns "$app/Contents/Resources/"
 bash dist/macos/sign.sh "$app"
 echo "[synbad] installing signed app to $APP_DST (sudo)"

@@ -24,20 +24,32 @@ $DaemonExe = Join-Path $InstallDir 'synbadd.exe'
 $GuiExe = Join-Path $InstallDir 'synbad-gui.exe'
 $TaskName = 'SynbadDaemon'
 
-Write-Host "[synbad] building release binaries"
-Push-Location $RepoRoot
-try {
-  & cargo build --release -p synbadd -p synbad-gui
-  if ($LASTEXITCODE -ne 0) { throw "cargo build failed" }
-}
-finally {
-  Pop-Location
+$Binaries = Split-Path -Parent $PSScriptRoot
+if (-not (Test-Path (Join-Path $Binaries 'synbad-gui.exe'))) {
+  Write-Host "[synbad] building release binaries"
+  Push-Location $RepoRoot
+  try {
+    & cargo build --release --target-dir target -p synbadd -p synbad-gui --features 'synbad-gui/tray,synbadd/sevenz'
+    if ($LASTEXITCODE -ne 0) { throw "cargo build failed" }
+    $Binaries = Join-Path $RepoRoot 'target\release'
+  }
+  finally {
+    Pop-Location
+  }
 }
 
 Write-Host "[synbad] installing binaries to $InstallDir"
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
-Copy-Item -Force (Join-Path $RepoRoot 'target\release\synbadd.exe') $DaemonExe
-Copy-Item -Force (Join-Path $RepoRoot 'target\release\synbad-gui.exe') $GuiExe
+Copy-Item -Force (Join-Path $Binaries 'synbadd.exe') $DaemonExe
+Copy-Item -Force (Join-Path $Binaries 'synbad-gui.exe') $GuiExe
+
+$Programs = [Environment]::GetFolderPath('Programs')
+$Shell = New-Object -ComObject WScript.Shell
+$Shortcut = $Shell.CreateShortcut((Join-Path $Programs 'Synbad.lnk'))
+$Shortcut.TargetPath = $GuiExe
+$Shortcut.WorkingDirectory = $InstallDir
+$Shortcut.IconLocation = "$GuiExe,0"
+$Shortcut.Save()
 
 Write-Host "[synbad] registering scheduled task '$TaskName' for $env:USERNAME"
 
