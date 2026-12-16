@@ -4700,7 +4700,7 @@ dependencies = [
 
 [[package]]
 name = "synbad-audio"
-version = "0.1.14"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "bytes",
@@ -4725,7 +4725,7 @@ dependencies = [
 
 [[package]]
 name = "synbad-config"
-version = "0.1.14"
+version = "0.2.0"
 dependencies = [
  "directories",
  "serde",
@@ -4735,7 +4735,7 @@ dependencies = [
 
 [[package]]
 name = "synbad-crypto"
-version = "0.1.14"
+version = "0.2.0"
 dependencies = [
  "chacha20poly1305",
  "ed25519-dalek",
@@ -4754,7 +4754,7 @@ dependencies = [
 
 [[package]]
 name = "synbad-discovery"
-version = "0.1.14"
+version = "0.2.0"
 dependencies = [
  "ed25519-dalek",
  "getrandom 0.4.2",
@@ -4774,7 +4774,7 @@ dependencies = [
 
 [[package]]
 name = "synbad-gui"
-version = "0.1.14"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "crossbeam-channel",
@@ -4799,7 +4799,7 @@ dependencies = [
 
 [[package]]
 name = "synbad-ipc"
-version = "0.1.14"
+version = "0.2.0"
 dependencies = [
  "directories",
  "interprocess",
@@ -4814,7 +4814,7 @@ dependencies = [
 
 [[package]]
 name = "synbad-sync"
-version = "0.1.14"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "ed25519-dalek",
@@ -4834,7 +4834,7 @@ dependencies = [
 
 [[package]]
 name = "synbad-update"
-version = "0.1.14"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "flate2",
@@ -4850,7 +4850,7 @@ dependencies = [
 
 [[package]]
 name = "synbadd"
-version = "0.1.14"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "ar",

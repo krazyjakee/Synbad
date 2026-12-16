@@ -45,7 +45,7 @@ login service setup, see the [platform scripts](../dist/README.md).
 
 ## Connect your first two computers
 
-These controls describe the redesigned desktop in this source tree. Older
+These controls describe Synbad 0.2.0. Older
 releases use **Dashboard** and **Peers** for **Overview** and **Computers**.
 In version 0.1.14 choose **Pair** in **Peers**, compare the codes, then
 choose **Accept** on both computers. On the receiving computer choose

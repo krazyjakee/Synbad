@@ -10,6 +10,15 @@ All notable changes to Synbad land here. Format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-16
+
+### Added
+- Overview shows which computer supplies the keyboard and mouse. Use
+  **Add computer** to pair another machine, then choose **Use its keyboard**
+  on the receiving computer.
+- Activity shows sync results for each computer, searchable logs and
+  controls to retry a connection or restart sharing.
+
 ### Fixed
 - Windows x64 now extracts the Deskflow client, server and their runtime
   libraries from the pinned MSI. Previously, first start looked for a
@@ -18,12 +27,20 @@ All notable changes to Synbad land here. Format follows
   reads that cross buffer boundaries.
 
 ### Changed
+- **Computers** replaces **Peers**. You can rename a computer in Settings
+  and arrange screens in Layout without editing configuration files.
+  If a layout changes elsewhere while you edit, Synbad lets you choose
+  which changes to keep.
+- The desktop responds faster at startup and batches log updates. Audio
+  volume changes save when you release the slider.
 - The desktop launcher, window, taskbar and sidebar share a clearer two-screen
   icon. The macOS Dock has an inset icon and the menu bar adapts to light
   and dark backgrounds.
 - macOS and Windows releases now include the tray menu. Closing the window
   keeps sharing active. Choose **Quit Synbad** to stop sharing. Reopening
   Synbad on Windows restores the existing window.
+- Updated dependencies to address security advisories and replace yanked
+  crate versions.
 
 ## [0.1.14] - 2026-12-04
 
