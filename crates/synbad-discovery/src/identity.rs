@@ -125,7 +125,7 @@ fn load_or_create_keypair(
         return Ok((secret, public));
     }
 
-    let mut rng = rand_core::OsRng;
+    let mut rng = rand_core::UnwrapErr(getrandom::SysRng);
     let signing = SigningKey::generate(&mut rng);
     let secret = signing.to_bytes();
     let public = signing.verifying_key().to_bytes();

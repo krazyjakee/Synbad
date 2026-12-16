@@ -15,13 +15,6 @@
 ignore = [
     # --- GTK3 stack: transitive via eframe → winit. GUI stays on GTK3 until
     #     eframe ships a maintained replacement; revisit on the next eframe bump.
-    "RUSTSEC-2024-0412", # gdk           unmaintained
-    "RUSTSEC-2024-0413", # atk           unmaintained
-    "RUSTSEC-2024-0415", # gtk           unmaintained
-    "RUSTSEC-2024-0416", # atk-sys       unmaintained
-    "RUSTSEC-2024-0418", # gdk-sys       unmaintained
-    "RUSTSEC-2024-0419", # gtk3-macros   unmaintained
-    "RUSTSEC-2024-0420", # gtk-sys       unmaintained
     "RUSTSEC-2024-0429", # glib          unsound (VariantStrIter; synbad never
                          #               iterates a glib Variant of strings)
     # --- proc-macro / build-time deps ---

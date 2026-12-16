@@ -22,4 +22,4 @@ tar = { version = "0.4", default-features = false }
 self-replace = "1"
 
 [target.'cfg(windows)'.dependencies]
-zip = { version = "0.6", default-features = false, features = ["deflate"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }

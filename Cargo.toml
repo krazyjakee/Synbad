@@ -34,8 +34,9 @@ notify = "6"
 crossbeam-channel = "0.5"
 mdns-sd = "0.22"
 uuid = { version = "1", features = ["v4", "serde"] }
-ed25519-dalek = { version = "2", features = ["rand_core"] }
-rand_core = { version = "0.6", features = ["std"] }
+ed25519-dalek = { version = "3", features = ["rand_core"] }
+rand_core = { version = "0.10" }
+getrandom = { version = "0.4", features = ["sys_rng"] }
 sha2 = "0.10"
 hex = "0.4"
 interprocess = { version = "2", features = ["tokio"] }

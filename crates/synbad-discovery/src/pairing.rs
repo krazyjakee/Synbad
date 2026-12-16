@@ -165,7 +165,7 @@ mod tests {
     use super::*;
 
     fn fresh_pair() -> (SigningKey, SigningKey) {
-        let mut rng = rand_core::OsRng;
+        let mut rng = rand_core::UnwrapErr(getrandom::SysRng);
         (
             SigningKey::generate(&mut rng),
             SigningKey::generate(&mut rng),

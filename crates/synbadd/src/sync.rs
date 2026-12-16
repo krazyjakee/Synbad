@@ -19,7 +19,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{anyhow, bail, Context, Result};
-use rand_core::RngCore;
+use rand_core::Rng;
 use tokio::net::TcpStream;
 use tokio::sync::{broadcast, mpsc, oneshot};
 
@@ -208,7 +208,7 @@ async fn outbound_inner(
     let our_state = snapshot(&deps).await?;
 
     let mut nonce = [0u8; 16];
-    rand_core::OsRng.fill_bytes(&mut nonce);
+    rand_core::UnwrapErr(getrandom::SysRng).fill_bytes(&mut nonce);
 
     let our_frame = sign_frame(&signing_key, &our_machine_id, &nonce, our_state)
         .map_err(|e| anyhow!("sign outbound frame: {}", e))?;

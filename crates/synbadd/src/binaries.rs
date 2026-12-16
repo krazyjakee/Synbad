@@ -662,8 +662,8 @@ fn extract_data_tar(
 ) -> Result<()> {
     let cursor = std::io::Cursor::new(compressed);
     if member_name.ends_with(".zst") {
-        let decoder =
-            ruzstd::StreamingDecoder::new(cursor).map_err(|e| anyhow!("zstd init: {}", e))?;
+        let decoder = ruzstd::decoding::StreamingDecoder::new(cursor)
+            .map_err(|e| anyhow!("zstd init: {}", e))?;
         return tar_extract_named(decoder, targets);
     }
     if member_name.ends_with(".gz") {

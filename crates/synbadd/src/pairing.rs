@@ -26,7 +26,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{anyhow, bail, Context, Result};
-use rand_core::RngCore;
+use rand_core::Rng;
 use serde::{Deserialize, Serialize};
 use tokio::net::TcpStream;
 use tokio::sync::{broadcast, oneshot};
@@ -269,7 +269,7 @@ async fn run_session_inner(
 
     // ── Step 1: exchange Hellos ──────────────────────────────────────
     let mut nonce = [0u8; 16];
-    rand_core::OsRng.fill_bytes(&mut nonce);
+    rand_core::UnwrapErr(getrandom::SysRng).fill_bytes(&mut nonce);
     let our_hello = PairHello {
         pubkey_hex: hex::encode(deps.identity.public_key),
         nonce_hex: hex::encode(nonce),
