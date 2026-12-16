@@ -26,9 +26,10 @@
   <header>
     <a class="brand" href="./"><img src="mark.svg" width="36" height="36" alt="">Synbad</a>
     <nav aria-label="Main">
+      <a href="#install">Download</a>
       <a href="#setup">Set up</a>
       <a href="#docs">Docs</a>
-      <a href="https://github.com/krazyjakee/Synbad">GitHub</a>
+      <a href="https://github.com/krazyjakee/Synbad">GitHub <span aria-hidden="true">↗</span></a>
     </nav>
   </header>
   <main>
@@ -36,42 +37,53 @@
       <div>
         <p class="kicker">Free and open source</p>
         <h1 id="intro">One keyboard.<br>One mouse.<br><span>Every screen.</span></h1>
-        <p>Move between computers as easily as moving between monitors. Share your clipboard and optional audio over your local network, without a cloud account.</p>
+        <p>Move your pointer to another computer and your keyboard follows. Share your clipboard and optional audio over your local network. No account required.</p>
         <a class="button" href="#install">Download Synbad <span aria-hidden="true">↓</span></a>
       </div>
       <img src="desk.svg" width="540" height="356" alt="Two computers side by side. The pointer crosses the shared edge from Desk to Studio.">
     </section>
 
     <section id="install">
-      <h2>Download for your computers</h2>
-      <p>Install Synbad on each computer. <a href="https://github.com/krazyjakee/Synbad/releases/latest">Release notes, checksums and other formats</a></p>
+      <h2>Download Synbad <span id="version">v0.2.0</span></h2>
+      <p>Choose an installer for each computer you want to connect.</p>
       <div class="grid">
         <article>
           <h3>Windows</h3>
-          <a href="https://github.com/krazyjakee/Synbad/releases/download/v0.1.14/Synbad-0.1.14-x86_64.msi">64-bit installer · MSI</a>
+          <a href="https://github.com/krazyjakee/Synbad/releases/download/v0.2.0/Synbad-0.2.0-x86_64.msi">Windows x64 · MSI</a>
+          <p class="small">Version 0.2.0 fixes automatic Deskflow Core setup on Windows.</p>
         </article>
         <article>
           <h3>macOS</h3>
-          <a href="https://github.com/krazyjakee/Synbad/releases/download/v0.1.14/Synbad-0.1.14-aarch64.dmg">Apple silicon · DMG</a>
-          <a href="https://github.com/krazyjakee/Synbad/releases/download/v0.1.14/Synbad-0.1.14-x86_64.dmg">Intel · DMG</a>
+          <a href="https://github.com/krazyjakee/Synbad/releases/download/v0.2.0/Synbad-0.2.0-aarch64.dmg">Apple silicon · DMG</a>
+          <a href="https://github.com/krazyjakee/Synbad/releases/download/v0.2.0/Synbad-0.2.0-x86_64.dmg">Intel · DMG</a>
         </article>
         <article>
           <h3>Linux</h3>
-          <a href="https://github.com/krazyjakee/Synbad/releases/download/v0.1.14/synbad_0.1.14_amd64.deb">Debian / Ubuntu · amd64</a>
-          <a href="https://github.com/krazyjakee/Synbad/releases/download/v0.1.14/Synbad-0.1.14-x86_64.AppImage">AppImage · x86-64</a>
+          <a href="https://github.com/krazyjakee/Synbad/releases/download/v0.2.0/synbad_0.2.0_amd64.deb">Debian / Ubuntu · amd64</a>
+          <a href="https://github.com/krazyjakee/Synbad/releases/download/v0.2.0/Synbad-0.2.0-x86_64.AppImage">AppImage · x86-64</a>
         </article>
       </div>
-      <p class="small">Mac downloads include Deskflow Core. Windows and Linux fetch Core on first start.
+      <p class="small">Mac downloads include Deskflow Core. Windows and Linux download Core on first launch.
         Check the <a href="https://github.com/krazyjakee/Synbad#runtime-dependencies-deskflow-core">runtime requirements</a> before installing.</p>
+      <a class="small" href="https://github.com/krazyjakee/Synbad/releases/latest">Release notes, checksums and other formats ↗</a>
     </section>
 
     <section id="setup">
-      <h2>Connect your desk</h2>
+      <h2>Connect two computers</h2>
       <ol class="grid">
-        <li><h3>Find the other computer</h3>Open Synbad on both computers on the same network. Under Computers (Peers in older releases), choose Pair.</li>
-        <li><h3>Compare the codes</h3>Check the full code on both screens. Accept on both only if the codes match and you expected the request.</li>
-        <li><h3>Choose a keyboard</h3>On the receiving computer, select the one with the keyboard as its source (Use as server in older releases). Arrange the screens in Layout, save and move your pointer across the shared edge.</li>
+        <li><h3>Find your computers</h3>Open Synbad on both computers on the same local network. In <strong>Computers</strong>, choose <strong>Pair</strong> next to the other computer.</li>
+        <li><h3>Compare the codes</h3>Check the entire code on both screens. Accept on both computers only if the codes match and you expected the request.</li>
+        <li><h3>Choose the keyboard</h3>On the receiving computer, choose <strong>Use its keyboard</strong> beside the computer with the keyboard and mouse.</li>
       </ol>
+      <p>In <strong>Layout</strong>, drag the screens together to match your desk. Save the layout, then move your pointer across the mint edge. Synbad syncs the layout to your paired computers.</p>
+      <details>
+        <summary>Using Synbad 0.1.14?</summary>
+        <p>Open <strong>Peers</strong> to pair the computers. On the receiving computer, select <strong>Use as server</strong> next to the one with the keyboard.</p>
+      </details>
+      <details>
+        <summary>How do I stop sharing?</summary>
+        <p>Choose <strong>Pause sharing</strong> to stop input and audio. When the tray icon is available, closing the window keeps sharing active. Choose <strong>Quit Synbad</strong> from the tray or menu bar to exit.</p>
+      </details>
       <details>
         <summary>Can’t see your other computer?</summary>
         <p>Wake both computers and check they’re on the same local network. Guest Wi-Fi or a VPN can block discovery. Choose Refresh in Computers or Peers. See the <a href="https://github.com/krazyjakee/Synbad/blob/master/docs/USER-GUIDE.md#troubleshooting">troubleshooting guide</a>.</p>

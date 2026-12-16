@@ -21,6 +21,13 @@ def resolve(html, release):
     result, count = re.subn(r'/releases/download/v([\d.]+)/([^"]+)', package, html)
     if count != 5:
         raise ValueError(f"Expected five platform download links, found {count}")
+    result, count = re.subn(
+        r'<span id="version">v[\d.]+</span>',
+        f'<span id="version">v{version}</span>',
+        result,
+    )
+    if count != 1:
+        raise ValueError(f"Expected one visible download version, found {count}")
     return result
 
 

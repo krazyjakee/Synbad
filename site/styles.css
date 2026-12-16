@@ -6,6 +6,7 @@
   --muted: #4e5b78;
   --accent: #5035ba;
   --line: #d8deed;
+  --tint: #e8e5ff;
   font: 100%/1.6 system-ui, sans-serif;
   background: var(--bg);
   color: var(--text);
@@ -18,6 +19,7 @@
     --muted: #b5bed8;
     --accent: #bfb8ff;
     --line: #3f4866;
+    --tint: #302c57;
   }
 }
 * { box-sizing: border-box }
@@ -26,29 +28,38 @@ header, nav, .brand, .links, .button { display: flex; align-items: center; flex-
 header { justify-content: space-between; padding-block: 1.4rem; border-bottom: 1px solid var(--line) }
 .brand { color: var(--text); font-size: 1.45rem; font-weight: 750; gap: .6rem; text-decoration: none }
 a, summary { color: var(--accent); font-weight: 600; text-underline-offset: .22em }
-nav a { text-decoration: none }
+nav a { text-decoration: none; color: var(--text) }
+nav a:hover { color: var(--accent) }
 a:hover, summary:hover { text-decoration: underline }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; border-radius: 4px }
 h1, h2, h3, p { margin: 0 }
 h1, h2, h3 { line-height: 1.1; letter-spacing: -.035em }
-h1 { font-size: clamp(2.45rem, 5.3vw, 4.65rem); margin-block: .9rem 1.35rem }
+h1 { font-size: clamp(2.45rem, 5.3vw, 4.65rem); margin-block: .9rem 1.35rem; letter-spacing: -.055em; line-height: 1.04 }
 h1 span, .kicker { color: var(--accent) }
-.kicker { font-weight: 650; font-size: .95rem }
+.kicker { font-weight: 700; font-size: .8rem; text-transform: uppercase; letter-spacing: .12em }
 h2 { font-size: clamp(1.7rem, 3vw, 2.3rem); margin-bottom: 1rem }
 h3 { font-size: 1.2rem; color: var(--text); margin-bottom: .55rem }
 p, li { color: var(--muted) }
 .hero { display: grid; grid-template-columns: 1fr 1fr; gap: 5%; align-items: center; padding-block: clamp(2rem, 6vw, 5rem); font-size: 1.12rem }
-.hero img { width: 100%; height: auto }
-.button { display: inline-flex; padding: .75rem 1.15rem; margin-top: 1.6rem; background: #5e43d5; color: white; border-radius: .75rem; text-decoration: none; font-size: 1rem }
+.hero img { width: 100%; height: auto; filter: drop-shadow(0 1rem 1.4rem #36247726) }
+.button { display: inline-flex; padding: .75rem 1.15rem; margin-top: 1.6rem; background: #5e43d5; color: white; border-radius: .75rem; text-decoration: none; font-size: 1rem; box-shadow: 0 .35rem .8rem #5035ba29 }
+.button span { font-size: 1.3rem; line-height: 1 }
 .button:hover { background: #4c33b3 }
 section[id], footer { border-top: 1px solid var(--line); padding-block: 2.5rem }
 .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin: 1.5rem 0; padding: 0 }
-article, li { background: var(--surface); border: 1px solid var(--line); border-radius: 1rem; padding: 1.4rem }
-article a { display: block; padding-block: .35rem }
-li { list-style-position: inside }
-li::marker { color: var(--accent); font-weight: 700 }
-li h3 { margin-block: .55rem }
-summary { cursor: pointer; padding-block: .5rem }
+article { background: var(--surface); border: 1px solid var(--line); border-radius: 1rem; padding: 1.4rem }
+#version { display: inline-block; font-size: .9rem; color: var(--accent); background: var(--tint); padding: .4em .65em; border-radius: .5em; vertical-align: middle; letter-spacing: 0 }
+article a { display: flex; justify-content: space-between; align-items: center; padding-block: .6rem; text-decoration: none; border-top: 1px solid var(--line) }
+article a::after { content: "↓" / ""; font-size: 1.2rem; line-height: 1 }
+article .small { font-size: .875rem }
+li { padding-right: .85rem; list-style-position: inside }
+li::marker { color: var(--accent); font-weight: 700; font-size: 1.2rem }
+li h3 { display: inline }
+li h3::after { content: ""; display: block; margin-bottom: .65rem }
+details { border-top: 1px solid var(--line) }
+details:first-of-type { margin-top: 1.5rem }
+details p { padding-bottom: 1rem; max-width: 75ch }
+summary { cursor: pointer; padding-block: .85rem }
 .small, footer { font-size: .93rem }
 footer p { margin-top: 1rem }
 @media (max-width: 50rem) {
@@ -58,5 +69,11 @@ footer p { margin-top: 1rem }
   .hero img { max-width: 28rem; margin: .75rem auto 0 }
   header { gap: .9rem; padding-block: 1rem }
   nav { gap: 1rem }
-  article, li { padding: 1.1rem }
+  article { padding: 1.1rem }
+  li { padding: .3rem 0 }
+}
+@media (max-width: 36rem) {
+  header { flex-direction: column }
+  nav { width: 100%; justify-content: space-between; gap: .5rem; font-size: .9rem }
+  #install h2 { font-size: clamp(1.375rem, 7vw, 1.7rem) }
 }
