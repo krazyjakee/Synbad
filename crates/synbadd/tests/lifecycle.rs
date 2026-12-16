@@ -287,3 +287,45 @@ fn silent_client_is_restarted_but_a_connected_client_survives_the_watchdog() {
         })
     ));
 }
+
+#[test]
+fn watcher_applies_only_valid_external_changes_and_skips_redundant_restarts() {
+    let mut daemon = Daemon::launch(Config::default(), false);
+    let path = daemon.root.join("config/synbad/config.toml");
+    let mut cfg = Config::load(&path).unwrap().unwrap();
+    let attempts = daemon.root.join("attempts");
+    daemon.wait_until(Duration::from_secs(4), |_| attempts.exists());
+    let has_clipboard = |daemon: &Daemon, expected: bool| {
+        matches!(
+            daemon.request(Request::GetConfig),
+            Some(Response::Config { config }) if config.clipboard_sharing == expected
+        )
+    };
+
+    // Atomic replacement should result in a single change to Core inputs.
+    cfg.clipboard_sharing = false;
+    cfg.save(&path).unwrap();
+    daemon.wait_until(Duration::from_secs(4), |d| {
+        has_clipboard(d, false) && fs::read_to_string(&attempts).is_ok_and(|s| s.trim() == "2")
+    });
+    fs::remove_file(&path).unwrap();
+    std::thread::sleep(Duration::from_millis(200));
+    assert!(has_clipboard(&daemon, false));
+    fs::write(&path, "[broken").unwrap();
+    std::thread::sleep(Duration::from_millis(200));
+    assert!(has_clipboard(&daemon, false));
+
+    cfg.clipboard_sharing = true;
+    cfg.save(&path).unwrap();
+    daemon.wait_until(Duration::from_secs(4), |d| {
+        has_clipboard(d, true) && fs::read_to_string(&attempts).is_ok_and(|s| s.trim() == "3")
+    });
+    cfg.audio.input_gain = 1.5;
+    assert!(matches!(
+        daemon.request(Request::SetAudioConfig { config: cfg.audio }),
+        Some(Response::Ok)
+    ));
+    fs::write(path.with_extension("unrelated"), "sidecar").unwrap();
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(fs::read_to_string(attempts).unwrap().trim(), "3");
+}

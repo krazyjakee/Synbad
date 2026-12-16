@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Synbad · Desktop UX and performance audit</title>
+<style>
+* {box-sizing:border-box}
+:root {font:16px/1.55 system-ui,sans-serif;color:#17213a;background:#f7f8fc;--line:#dde2ed;--muted:#505e78;--accent:#5638d3}
+body {max-width:1020px;margin:auto;padding:32px clamp(16px,5vw,56px) 64px}
+header,nav,.row,.brand,.bar {display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+header,.row,.bar {justify-content:space-between}
+header {padding-bottom:24px;border-bottom:1px solid var(--line)}
+.brand {font-weight:750;letter-spacing:-.03em;font-size:21px}
+a {color:#4634af;text-underline-offset:3px}
+nav,small,figcaption,.note {font-size:14px;color:var(--muted)}
+h1,h2,h3,p {margin:0}
+h1,h2,h3 {letter-spacing:-.035em;line-height:1.16;text-wrap:balance}
+h1 {font-size:clamp(35px,5vw,56px);max-width:790px;margin:12px 0 18px}
+h2 {font-size:clamp(25px,4vw,33px);margin-bottom:12px}
+h3 {font-size:21px}
+p {max-width:75ch;color:var(--muted)}
+section {margin-top:46px}
+.kicker {font-size:12px;font-weight:750;text-transform:uppercase;letter-spacing:.13em;color:var(--accent)}
+.lead {font-size:18px;max-width:70ch}
+figure {margin:0}
+.grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;margin:22px 0}
+figure img {display:block;width:100%;border-radius:10px}
+figcaption {margin-top:9px}
+button,summary {cursor:pointer;font:inherit;font-weight:600}
+button {color:#332679;border:1px solid #cec9ed;padding:9px 15px;background:white;border-radius:10px;font-size:15px}
+button:hover {background:#f1efff}
+:focus-visible {outline:3px solid #2861de;outline-offset:3px}
+button.primary {background:var(--accent);border-color:transparent;color:white}
+button.primary:hover {background:#4025b4}
+#concept {background:white;border:1px solid var(--line);border-radius:20px;margin:20px 0 14px;box-shadow:0 12px 30px #1327610b;overflow:hidden}
+.bar {padding:16px 24px;border-bottom:1px solid var(--line)}
+.bar button {padding:5px 12px;font-size:14px}
+#demo {padding:clamp(18px,4vw,36px)}
+#demo p {margin:6px 0 0}
+#demo h3 {font-size:26px}
+#demo .row>div:not(.actions) {flex:1;min-width:min(240px,100%)}
+.stage {display:flex;align-items:center;justify-content:center;gap:clamp(6px,3vw,30px);margin:24px 0;min-height:216px;border-radius:14px;
+ background:radial-gradient(#d3daf6 1px,transparent 1px) 0 0/16px 16px,#f2f5ff}
+.monitor {display:grid;place-content:center;text-align:center;position:relative;width:34%;max-width:214px;min-height:114px;border-radius:10px;border:3px solid #7760df;background:linear-gradient(150deg,#fff,#e7e3ff);box-shadow:0 8px 18px #51459c10}
+.monitor:after {content:"";position:absolute;bottom:-11px;height:5px;width:35%;left:32.5%;background:#979ec7;border-radius:5px}
+.monitor.remote {border-color:#5a79ba;background:linear-gradient(145deg,#fff,#d9e9ff)}
+.monitor.empty {border:2px dashed #96a0c4;background:#f8faff;color:#535f79;box-shadow:none}
+.monitor strong {font-size:18px}
+.code {font:600 clamp(18px,4vw,32px) monospace;color:#4025b4;letter-spacing:.04em}
+.link {font-size:24px;color:#5239bd}
+.status {font-size:14px;color:#16664e;font-weight:650;display:flex;align-items:center;gap:8px}
+.status:before {content:"";width:9px;height:9px;background:currentColor;border-radius:50%}
+.status.wait {color:#685027}
+.actions {display:flex;gap:10px;flex-wrap:wrap}
+summary {font-size:15px;color:#413485}
+details p {margin-top:10px;font-size:15px}
+.roadmap {margin-top:16px;padding:20px;border-radius:14px;background:white;border:1px solid var(--line)}
+.roadmap h3 {margin-bottom:12px}
+.roadmap h3 a {text-decoration:none}
+.roadmap h3 a:hover {text-decoration:underline}
+.ticket {display:grid;grid-template-columns:42px 50px 1fr;align-items:baseline;padding:9px 0;gap:6px;border-top:1px solid #ebedf5}
+.ticket a {font-weight:650}
+.ticket span:first-child {color:#505e78;font-size:13px;font-weight:700}
+.ticket span.p0:first-child {color:#ae233c}
+.ticket p {color:#25334d;font-size:15px}
+table {border-collapse:collapse;width:100%;font-size:15px;margin:16px 0}
+td,th {text-align:left;padding:12px 10px;vertical-align:top;border-bottom:1px solid var(--line)}
+th {font-size:14px;background:#e9edfa}
+td:nth-child(2) {font-weight:650}
+footer {margin-top:40px;padding-top:20px;border-top:1px solid var(--line)}
+@media(max-width:580px){
+ .grid {grid-template-columns:1fr}
+ .bar,.roadmap {padding:14px}
+ .monitor {width:40%;min-height:92px}
+ .monitor strong,.monitor small {font-size:13px}
+ .ticket {grid-template-columns:26px 42px 1fr;font-size:14px}
+ table {font-size:13px}
+ td,th {padding:9px 4px}
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><img src="../../assets/icon.svg" alt="" width="34" height="34">Synbad</div>
+  <nav><a href="#evidence">Screenshots</a><a href="#performance">Performance</a><a href="#work">Issues</a></nav>
+</header>
+<main>
+<section>
+<div class="kicker">UX and performance audit · 15 December 2026</div>
+<h1>Make the first connection easy to see and easy to trust.</h1>
+<p class="lead">Synbad can show “Everything’s working” before a single computer is linked. Lead with the next step during setup. Once connected, show where the pointer can go and how to pause sharing.</p>
+</section>
+<section>
+<h2>Try the proposed Home screen</h2>
+<p>Choose Add computer to walk through a simulated pairing, or preview a connected desk. This concept uses fictional devices. It cannot change settings or share input.</p>
+<div id="concept">
+  <div class="bar">
+    <span class="brand"><img src="../../assets/icon.svg" alt="" width="27" height="27">Synbad</span>
+    <button id="reset">Preview connected</button>
+  </div>
+  <div id="demo" aria-live="polite"></div>
+</div>
+<p class="note">Use the violet accent for the next action. Give computer names and screen edges more space than system details. Keep familiar terms like “keyboard” and “computer” in the main flow. Put addresses, ports and logs in Details.</p>
+</section>
+<section id="evidence">
+<h2>What gets in the way today</h2>
+<p>These captures show the current release build with simulated peers and events. Open a screenshot to see it at full size.</p>
+<div class="grid">
+<figure><a href="home.png"><img src="home.png" width="900" alt="Dashboard reporting success above five status cards with no linked computers"></a>
+<figcaption><b>Home · 900 × 600.</b> The header and connection card repeat the process ID. The user has to find pairing instructions inside a muted card. <a href="#i124">#124</a></figcaption></figure>
+<figure><a href="failed.png"><img src="failed.png" alt="Timeout message superimposed on the navigation tabs"></a>
+<figcaption><b>Failure · 640 × 420.</b> A timeout covers navigation while the headline stays green. After the notification expires the dashboard claims sync succeeded. <a href="#i122">#122</a> · <a href="#i123">#123</a></figcaption></figure>
+<figure><a href="small.png"><img src="small.png" alt="A grid of technical identifiers with action buttons clipped on the right"></a>
+<figcaption><b>Peers · 640 × 420.</b> Hosts, ports and fingerprints push the actions beyond the right edge. Show the name, state and action first. <a href="#i125">#125</a></figcaption></figure>
+<figure><a href="layout.png"><img src="layout.png" alt="A mostly empty canvas with a partially visible second screen"></a>
+<figcaption><b>Layout · 640 × 420.</b> Three screens exist. Only one fits in full. Fit the arrangement, show unlinked edges and offer keyboard placement. <a href="#i126">#126</a></figcaption></figure>
+</div>
+</section>
+<section id="performance">
+<h2>Where the app spends time</h2>
+<p>Start has a visible delay even before the daemon launches. Background logs and volume controls also trigger work that the user never sees.</p>
+<table>
+<thead><tr><th>Test</th><th>Observed</th><th>Proposed check</th></tr></thead>
+<tbody>
+<tr><td>Start after 18.2 s idle</td><td>7.37 s to first launch attempt</td><td>Wake immediately. Aim for dispatch within 250 ms. <a href="#i120">#120</a></td></tr>
+<tr><td>Hidden log, 600 events</td><td>1,200 GUI updates in each run</td><td>Reduce by 90% or more. Preserve prompt delivery of pairing and state events. <a href="#i129">#129</a></td></tr>
+<tr><td>Log open, 1,000 rows</td><td>0.51–0.53 ms median vs 0.05 ms hidden</td><td>Lay out visible lines only. Measure time and memory during a burst. <a href="#i129">#129</a></td></tr>
+<tr><td>One volume drag</td><td>23 configuration requests</td><td>Preview gain immediately and persist once when done. <a href="#i130">#130</a></td></tr>
+<tr><td>File watcher, source review</td><td>100 ms sleep in the supervisor branch</td><td>Measure command latency during saves and let requests run during the wait. <a href="#i131">#131</a></td></tr>
+</tbody>
+</table>
+<details><summary>Measurement method and limits</summary>
+<p>Audited <a href="https://github.com/krazyjakee/Synbad/tree/18fb408a3450de904d9606d36b5eedebc39f51c3">master at 18fb408</a> in an isolated copy. Linux 6.8 on a Ryzen 9 5900X, Xvfb at 1920 × 1080, software GL, Rust release build without tray. The GUI used a local simulated IPC service. The site was assembled locally and inspected in headless Chromium at widths from 320 to 1280 CSS pixels.</p>
+<p>With autostart off and the service absent, a timestamp stub recorded when the GUI launched it. The 7.37 s delay is one backoff sample. For volume, move the input slider from 100% to 200% in 45 one-pixel steps with about 25 ms between steps. Count outgoing requests separately from disk writes.</p>
+<p>A temporary instrumented GUI measured elapsed time from update entry through pairing dialog drawing, excluding GPU presentation. At 900 × 600, six idle seconds yielded three updates. Replay 600 short log events at 10 ms intervals twice each with logging hidden and expanded. The two hidden runs had a p95 near 0.08 ms, versus 0.73–0.74 ms expanded. Actual LAN traffic may differ from this synthetic load.</p>
+<p>Verify with real peers, hardware acceleration, tray builds, assistive technology, macOS, Windows and Wayland before release. No user study or end-to-end audio or input latency test was conducted. Existing reports <a href="https://github.com/krazyjakee/Synbad/issues/65">#65</a> and <a href="https://github.com/krazyjakee/Synbad/issues/106">#106</a> remain separate and were not reproduced here.</p>
+</details>
+</section>
+<section id="work">
+<h2>Delivery plan</h2>
+<p>Start with the crash and unintended saves. The desktop redesign depends on reliable state, while performance work can proceed alongside it. P0 marks lost work or unintended changes, P1 covers core workflows and P2 covers follow-up improvements.</p>
+<div class="roadmap">
+<h3><a href="https://github.com/krazyjakee/Synbad/milestone/1">01 · Reliable setup and editing</a></h3>
+<div id="i118" class="ticket"><span class="p0">P0</span><a href="https://github.com/krazyjakee/Synbad/issues/118">#118</a><p>Deleting a tile can crash the whole window. Rebuild geometry after removal.</p></div>
+<div id="i119" class="ticket"><span class="p0">P0</span><a href="https://github.com/krazyjakee/Synbad/issues/119">#119</a><p>Revert leaves old edits behind. Restore the last confirmed values and isolate the draft during pairing.</p></div>
+<div id="i120" class="ticket"><span class="p1">P1</span><a href="https://github.com/krazyjakee/Synbad/issues/120">#120</a><p>Wake the launcher on Start before the command times out.</p></div>
+<div id="i121" class="ticket"><span class="p1">P1</span><a href="https://github.com/krazyjakee/Synbad/issues/121">#121</a><p>Two new profiles can share the same default name. Resolve collisions and update links when renaming.</p></div>
+<div id="i122" class="ticket"><span class="p1">P1</span><a href="https://github.com/krazyjakee/Synbad/issues/122">#122</a><p>Distinguish ready, actively sharing, offline and failed sync.</p></div>
+</div>
+<div class="roadmap">
+<h3><a href="https://github.com/krazyjakee/Synbad/milestone/2">02 · A simpler desktop and first run</a></h3>
+<div id="i123" class="ticket"><span class="p1">P1</span><a href="https://github.com/krazyjakee/Synbad/issues/123">#123</a><p>Use consistent typography, spacing, focus and contrast. Keep errors clear of navigation.</p></div>
+<div id="i124" class="ticket"><span class="p1">P1</span><a href="https://github.com/krazyjakee/Synbad/issues/124">#124</a><p>Guide the first connection and give returning users a single Pause or Resume action.</p></div>
+<div id="i125" class="ticket"><span class="p1">P1</span><a href="https://github.com/krazyjakee/Synbad/issues/125">#125</a><p>Keep pairing visible, confirm forgetting and preserve explicit code verification.</p></div>
+<div id="i126" class="ticket"><span class="p1">P1</span><a href="https://github.com/krazyjakee/Synbad/issues/126">#126</a><p>Fit all screens and preview pointer crossings with mouse or keyboard.</p></div>
+<div id="i127" class="ticket"><span class="p2">P2</span><a href="https://github.com/krazyjakee/Synbad/issues/127">#127</a><p>Explain audio permissions and live controls. Keep low-level settings in Advanced.</p></div>
+<div id="i128" class="ticket"><span class="p2">P2</span><a href="https://github.com/krazyjakee/Synbad/issues/128">#128</a><p>Lead with existing downloads, fix stale links and align the guide with the actual app.</p></div>
+</div>
+<div class="roadmap">
+<h3><a href="https://github.com/krazyjakee/Synbad/milestone/3">03 · Responsive controls and background work</a></h3>
+<div id="i129" class="ticket"><span class="p1">P1</span><a href="https://github.com/krazyjakee/Synbad/issues/129">#129</a><p>Bound log work, batch redraws and render only visible lines.</p></div>
+<div id="i130" class="ticket"><span class="p1">P1</span><a href="https://github.com/krazyjakee/Synbad/issues/130">#130</a><p>Keep live volume responsive and coalesce redundant configuration saves.</p></div>
+<div id="i131" class="ticket"><span class="p2">P2</span><a href="https://github.com/krazyjakee/Synbad/issues/131">#131</a><p>Process commands during file change delays and ignore unrelated file activity.</p></div>
+</div>
+</section>
+</main>
+<footer class="note">Validation for the redesign should include two fresh profiles, a returning user, an offline computer and a rejected save. Record completion time, wrong turns and recovery without assistance. Check keyboard-only operation, both themes, scaled text and the minimum window size.</footer>
+<script>
+const demo = document.getElementById("demo");
+const reset = document.getElementById("reset");
+const states = {
+  home: ["Ready to set up", "Add your other computer", "Open Synbad on both computers and connect them to the same network.", "Add computer", "nearby"],
+  nearby: ["One computer nearby", "Pair with Studio?", "Check that Studio is the computer you want to share with.", "Pair with Studio", "verify"],
+  verify: ["Confirm on both computers", "Do the codes match?", "Compare this code with Studio. Continue only if both computers show the same code.", "Codes match", "keyboard"],
+  keyboard: ["Paired", "Which keyboard will you use?", "Choose the computer with the keyboard and mouse you want to share.", "Use Desk", "layout"],
+  layout: ["Choose the layout", "Where is Studio?", "Arrange the screens to match your desk.", "Save and start", "live"],
+  live: ["Sharing input", "Desk and Studio", "", "Pause sharing", "paused"],
+  paused: ["Sharing paused", "Your computers are still paired", "Resume when you want the pointer to move between screens again.", "Resume sharing", "live"]
+};
+let source = "Desk";
+let left = false;
+function render(state, focus = true) {
+  if (state === "home") { source = "Desk"; left = false; }
+  const [status, title, description, action, next] = states[state];
+  const active = state === "live";
+  const placed = ["layout","live","paused"].includes(state);
+  const rightward = (source === "Desk") !== left;
+  const help = active ? "Move the pointer off the " + (rightward ? "right" : "left") + " edge of " + source + " to switch screens." : description;
+  const desk = '<div class="monitor"><strong>Desk</strong><small>This computer</small></div>';
+  const studio = state === "home" ? '<div class="monitor empty">Other computer</div>' :
+    '<div class="monitor remote"><strong>Studio</strong><small>' + (placed ? "Paired" : "Nearby") + '</small></div>';
+  const tiles = left ? [studio, desk] : [desk, studio];
+  const stage = state === "verify" ? '<strong class="code">A2–1B–44–CE–08–FD</strong>' :
+    tiles.join('<span class="link" aria-hidden="true">' + (active ? "↔" : "·") + '</span>');
+  const extra = {
+    nearby: "Cancel", verify: "Decline", keyboard: "Use Studio", layout: "Swap sides", live: "Arrange screens"
+  }[state];
+  demo.innerHTML = `
+  <div class="row">
+    <div><div class="status ${active ? '' : 'wait'}">${status}</div>
+    <h3 tabindex="-1">${title}</h3><p>${help}</p></div>
+  </div>
+  <div class="stage">${stage}</div>
+  <div class="row">
+    <details><summary>Details</summary><p>${placed ? "Keyboard and mouse from " + source + ". " : ""}Audio is off. This preview uses simulated devices.</p></details>
+    <div class="actions">${extra ? '<button id="other">' + extra + '</button>' : ''}
+    <button class="primary" id="next">${action}</button></div>
+  </div>`;
+  document.getElementById("next").onclick = () => {
+    if (state === "keyboard") source = "Desk";
+    render(next);
+  };
+  if (extra) document.getElementById("other").onclick = () => {
+    if (state === "keyboard") source = "Studio";
+    if (state === "layout") left = !left;
+    render(["keyboard","layout","live"].includes(state) ? "layout" : "home");
+  };
+  reset.textContent = state === "home" ? "Preview connected" : "Reset demo";
+  reset.onclick = () => render(state === "home" ? "live" : "home");
+  if (focus) demo.querySelector("h3").focus({preventScroll:true});
+}
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape" && demo.querySelector(".code")) render("home");
+});
+render("home", false);
+</script>
+</body>
+</html>

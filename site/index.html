@@ -5,122 +5,92 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Synbad — one keyboard, every machine</title>
   <meta name="description" content="Free, open-source desktop client for sharing one keyboard, mouse, and clipboard across nearby computers. LAN auto-discovery, peer-to-peer config sync, no cloud account.">
-  <link rel="icon" type="image/svg+xml" href="assets/icon.svg">
-  <link rel="alternate icon" href="assets/icon.svg">
+  <link rel="icon" type="image/svg+xml" href="mark.svg">
+  <link rel="alternate icon" href="mark.svg">
   <link rel="stylesheet" href="styles.css">
   <meta property="og:title" content="Synbad">
   <meta property="og:description" content="Share one keyboard, mouse, and clipboard across nearby computers — open-source, peer-to-peer, no cloud.">
-  <meta property="og:image" content="assets/logo.svg">
+  <meta property="og:image" content="desk.svg">
   <meta property="og:type" content="website">
-  <meta name="theme-color" content="#7c3aed">
+  <meta name="theme-color" content="#5e43d5">
 </head>
 <body>
-  <header class="hero">
-    <nav class="nav">
-      <a class="brand" href="./">
-        <img src="assets/logo.svg" alt="Synbad" height="32">
-      </a>
-      <ul class="nav-links">
-        <li><a href="#features">Features</a></li>
-        <li><a href="#install">Install</a></li>
-        <li><a href="#docs">Docs</a></li>
-        <li><a href="https://github.com/krazyjakee/Synbad" rel="noopener">GitHub</a></li>
-      </ul>
+  <header>
+    <a class="brand" href="./"><img src="mark.svg" width="36" height="36" alt="">Synbad</a>
+    <nav aria-label="Main">
+      <a href="#setup">Set up</a>
+      <a href="#docs">Docs</a>
+      <a href="https://github.com/krazyjakee/Synbad">GitHub</a>
     </nav>
-
-    <div class="hero-inner">
-      <img class="hero-mark" src="assets/logo.svg" alt="Synbad" width="520">
-      <h1>One keyboard. Every machine.</h1>
-      <p class="lede">
-        Synbad is a free, open-source desktop client for sharing one keyboard,
-        mouse, and clipboard across nearby computers. LAN auto-discovery,
-        peer-to-peer config sync — no cloud account, no telemetry.
-      </p>
-      <div class="cta">
-        <a class="btn primary" href="https://github.com/krazyjakee/Synbad/releases" rel="noopener">Download</a>
-        <a class="btn ghost" href="https://github.com/krazyjakee/Synbad" rel="noopener">View on GitHub</a>
-      </div>
-      <p class="micro">
-        Built on the open-source Synergy Core (GPLv2, upstream of
-        <a href="https://github.com/deskflow/deskflow" rel="noopener">Deskflow</a>).
-        Not affiliated with or endorsed by Symless.
-      </p>
-    </div>
   </header>
-
   <main>
-    <section id="features" class="section">
-      <h2>What it does</h2>
+    <section class="hero" aria-labelledby="intro">
+      <div>
+        <p class="kicker">Free and open source</p>
+        <h1 id="intro">One keyboard.<br>One mouse.<br><span>Every screen.</span></h1>
+        <p>Move between computers as easily as moving between monitors. Share your clipboard and optional audio over your local network, without a cloud account.</p>
+        <a class="button" href="#install">Download Synbad <span aria-hidden="true">↓</span></a>
+      </div>
+      <img src="desk.svg" width="540" height="356" alt="Two computers side by side. The pointer crosses the shared edge from Desk to Studio.">
+    </section>
+
+    <section id="install">
+      <h2>Download for your computers</h2>
+      <p>Install Synbad on each computer. <a href="https://github.com/krazyjakee/Synbad/releases/latest">Release notes, checksums and other formats</a></p>
       <div class="grid">
-        <article class="card">
-          <h3>Shared input</h3>
-          <p>Move your cursor between machines like they're one display. Keyboard, mouse, and clipboard follow.</p>
+        <article>
+          <h3>Windows</h3>
+          <a href="https://github.com/krazyjakee/Synbad/releases/download/v0.1.14/Synbad-0.1.14-x86_64.msi">64-bit installer · MSI</a>
         </article>
-        <article class="card">
-          <h3>LAN auto-discovery</h3>
-          <p>Peers find each other over mDNS — no manual IPs, hostnames, or accounts. Pair once, stay paired.</p>
+        <article>
+          <h3>macOS</h3>
+          <a href="https://github.com/krazyjakee/Synbad/releases/download/v0.1.14/Synbad-0.1.14-aarch64.dmg">Apple silicon · DMG</a>
+          <a href="https://github.com/krazyjakee/Synbad/releases/download/v0.1.14/Synbad-0.1.14-x86_64.dmg">Intel · DMG</a>
         </article>
-        <article class="card">
-          <h3>Config sync, peer-to-peer</h3>
-          <p>Edit your screen layout on any machine; every peer converges. No central server, no cloud.</p>
-        </article>
-        <article class="card">
-          <h3>Cross-platform GUI</h3>
-          <p>Native client for Linux, macOS, and Windows. Modern config UI, optional system tray.</p>
-        </article>
-        <article class="card">
-          <h3>Encrypted transport</h3>
-          <p>Pairing handshake plus authenticated, encrypted peer-to-peer channels — see the security model.</p>
-        </article>
-        <article class="card">
-          <h3>Open source</h3>
-          <p>MIT-licensed client; supervises the GPLv2 Core fetched on first run. No bundled binaries, no surprises.</p>
+        <article>
+          <h3>Linux</h3>
+          <a href="https://github.com/krazyjakee/Synbad/releases/download/v0.1.14/synbad_0.1.14_amd64.deb">Debian / Ubuntu · amd64</a>
+          <a href="https://github.com/krazyjakee/Synbad/releases/download/v0.1.14/Synbad-0.1.14-x86_64.AppImage">AppImage · x86-64</a>
         </article>
       </div>
+      <p class="small">Mac downloads include Deskflow Core. Windows and Linux fetch Core on first start.
+        Check the <a href="https://github.com/krazyjakee/Synbad#runtime-dependencies-deskflow-core">runtime requirements</a> before installing.</p>
     </section>
 
-    <section id="install" class="section alt">
-      <h2>Install</h2>
-      <p>
-        Pre-built binaries land on the
-        <a href="https://github.com/krazyjakee/Synbad/releases" rel="noopener">GitHub releases page</a>
-        once tagged. Until then, build from source:
-      </p>
-<pre><code>git clone https://github.com/krazyjakee/Synbad
-cd Synbad
-cargo build --release --workspace</code></pre>
-      <p>Per-platform autostart installers live in
-        <a href="https://github.com/krazyjakee/Synbad/tree/main/dist" rel="noopener"><code>dist/</code></a>:
-        systemd user unit (Linux), launchd agent (macOS), Task Scheduler entry (Windows).</p>
+    <section id="setup">
+      <h2>Connect your desk</h2>
+      <ol class="grid">
+        <li><h3>Find the other computer</h3>Open Synbad on both computers on the same network. Under Computers (Peers in older releases), choose Pair.</li>
+        <li><h3>Compare the codes</h3>Check the full code on both screens. Accept on both only if the codes match and you expected the request.</li>
+        <li><h3>Choose a keyboard</h3>On the receiving computer, select the one with the keyboard as its source (Use as server in older releases). Arrange the screens in Layout, save and move your pointer across the shared edge.</li>
+      </ol>
+      <details>
+        <summary>Can’t see your other computer?</summary>
+        <p>Wake both computers and check they’re on the same local network. Guest Wi-Fi or a VPN can block discovery. Choose Refresh in Computers or Peers. See the <a href="https://github.com/krazyjakee/Synbad/blob/master/docs/USER-GUIDE.md#troubleshooting">troubleshooting guide</a>.</p>
+      </details>
     </section>
 
-    <section id="docs" class="section">
-      <h2>Documentation</h2>
-      <ul class="doc-list">
-        <li><a href="docs/USER-GUIDE.md">User guide</a> — install, pair, share input</li>
-        <li><a href="docs/ARCHITECTURE.md">Architecture</a> — component layout and Core integration</li>
-        <li><a href="docs/SECURITY.md">Security</a> — threat model, identity, pairing, transport</li>
-        <li><a href="docs/DISCOVERY.md">Discovery</a> — LAN auto-discovery design</li>
-        <li><a href="docs/CONFIG-SYNC.md">Config sync</a> — peer-to-peer replication</li>
-        <li><a href="docs/ROADMAP.md">Roadmap</a> — phased delivery plan</li>
-        <li><a href="docs/LICENSING.md">Licensing</a> — MIT client, GPLv2 Core, trademark notes</li>
-      </ul>
+    <section id="docs">
+      <h2>Guides and source</h2>
+      <div class="links">
+        <a href="https://github.com/krazyjakee/Synbad/blob/master/docs/USER-GUIDE.md">User guide</a>
+        <a href="https://github.com/krazyjakee/Synbad/blob/master/docs/AUDIO.md">Audio</a>
+        <a href="https://github.com/krazyjakee/Synbad/blob/master/docs/SECURITY.md">Security</a>
+        <a href="https://github.com/krazyjakee/Synbad/blob/master/docs/ARCHITECTURE.md">Architecture</a>
+        <a href="https://github.com/krazyjakee/Synbad/blob/master/docs/DISCOVERY.md">Discovery</a>
+        <a href="https://github.com/krazyjakee/Synbad/blob/master/docs/CONFIG-SYNC.md">Layout sync</a>
+        <a href="https://github.com/krazyjakee/Synbad/blob/master/docs/LICENSING.md">Licensing</a>
+        <a href="https://github.com/krazyjakee/Synbad#building">Build from source</a>
+        <a href="https://github.com/krazyjakee/Synbad/tree/master/dist">Installation scripts</a>
+      </div>
     </section>
   </main>
-
   <footer>
-    <p>
-      &copy; <span id="year"></span> Synbad contributors —
-      <a href="https://github.com/krazyjakee/Synbad/blob/main/LICENSE" rel="noopener">MIT</a> ·
-      <a href="https://github.com/krazyjakee/Synbad" rel="noopener">Source</a> ·
-      <a href="https://github.com/krazyjakee/Synbad/security/advisories/new" rel="noopener">Report a vulnerability</a>
-    </p>
-    <p class="micro">
-      "Synergy" is a trademark of Symless. Synbad is not affiliated with
-      Symless and uses only the open-source Synergy Core under GPLv2.
-    </p>
+    <div class="links">
+      <a href="https://github.com/krazyjakee/Synbad/blob/master/LICENSE">MIT license</a>
+      <a href="https://github.com/krazyjakee/Synbad/security/advisories/new">Report a vulnerability</a>
+    </div>
+    <p>Synbad uses the open-source Synergy Core via Deskflow. Synergy is a trademark of Symless. Synbad is independent of Symless.</p>
   </footer>
-
-  <script>document.getElementById('year').textContent = new Date().getFullYear();</script>
 </body>
 </html>

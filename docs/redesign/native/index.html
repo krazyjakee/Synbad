@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Synbad · Native interface review</title>
+<style>
+  :root { color-scheme:dark; font:16px/1.55 system-ui,sans-serif; color:#edf0ff; background:#0e1222 }
+  body { width:min(1040px,94%); margin:2rem auto }
+  h1 { margin:0; font-size:clamp(1.55rem,4vw,2.1rem); letter-spacing:-.03em }
+  p, label { color:#c0c7dc; margin:.55rem 0 }
+  a { color:#bfb8ff }
+  .bar { display:flex; align-items:center; gap:.65rem; flex-wrap:wrap; margin-block:1rem }
+  select { padding:.55rem; border-radius:8px; background:#202643; border:1px solid #818bb1; color:white; font:inherit; max-width:100% }
+  a:focus-visible,select:focus-visible { outline:3px solid #67e6c2; outline-offset:3px }
+  img { display:block; margin:auto; max-width:100%; height:auto; border-radius:10px }
+  #file { margin-left:auto }
+  figure { margin:1rem 0 }
+  figcaption { text-align:center; color:#c0c7dc; margin-block:1rem }
+</style>
+</head>
+<body>
+<main>
+<h1>Synbad desktop review</h1>
+<p>Native Linux captures with simulated devices and service responses. Choose a page, theme and window size to compare layouts. Extra examples include the website in Chromium.</p>
+<div class="bar">
+  <label>View
+    <select id="view">
+      <optgroup label="Desktop">
+        <option>Overview</option><option>Computers</option><option>Layout</option>
+        <option>Audio</option><option>Settings</option><option>Activity</option>
+      </optgroup>
+      <optgroup label="Workflow examples">
+        <option value="Advanced">Advanced settings</option>
+        <option value="Clean">First launch</option>
+        <option value="Verify">Pairing requests</option>
+        <option value="OfflineComputers">Offline computer</option>
+        <option value="Remove">Remove a screen</option>
+        <option value="SyncDetail">Sync timeout</option>
+        <option value="web1280dark">Website · desktop</option>
+        <option value="web320light">Website · mobile</option>
+      </optgroup>
+    </select>
+  </label>
+  <label>Theme
+    <select id="theme"><option value="light">Light</option><option value="dark">Dark</option></select>
+  </label>
+  <label>Window
+    <select id="size"><option value="1040">1040 × 720</option><option value="900">900 × 600</option><option value="640">640 × 420</option></select>
+  </label>
+  <a id="file" href="Overview-1040-light.png">Open full size</a>
+</div>
+<figure>
+  <img id="capture" src="Overview-1040-light.png" alt="Overview in the native Synbad app">
+  <figcaption aria-live="polite"></figcaption>
+</figure>
+<div class="bar"><a href="../index.html">Interactive concept</a> · <a href="../../audit/index.html">Original audit</a></div>
+</main>
+<script>
+const view = document.querySelector('#view')
+const size = document.querySelector('#size')
+const theme = document.querySelector('#theme')
+const capture = document.querySelector('#capture')
+function showCapture() {
+  const fixed = view.selectedOptions[0].parentElement.label !== 'Desktop'
+  size.disabled = theme.disabled = fixed
+  const path = view.value + (fixed ? '' : '-' + size.value + '-' + theme.value) + '.png'
+  const caption = view.selectedOptions[0].text + (fixed ? ' · Single capture' : ' · ' + theme.selectedOptions[0].text + ' · ' + size.selectedOptions[0].text)
+  document.querySelector('#file').href = path
+  capture.alt = caption
+  capture.src = path
+  document.querySelector('figcaption').textContent = caption
+}
+document.addEventListener('change', showCapture)
+showCapture()
+</script>
+</body>
+</html>

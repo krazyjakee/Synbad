@@ -589,7 +589,7 @@ pub(super) fn start_discovery(
     Ok((advertiser, browser, rx))
 }
 
-fn sanitize_display_name(name: &str) -> String {
+pub(super) fn sanitize_display_name(name: &str) -> String {
     // mDNS instance names can't be empty or contain `.`; everything else
     // is fine. We're conservative and also strip control chars.
     let s: String = name

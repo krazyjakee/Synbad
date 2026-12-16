@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Synbad · Desktop design preview</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#1a213b;--muted:#525e7a;--bg:#f5f6fc;--card:white;--soft:#edecff;--line:#dadfed;--ok:#09705c;--accent:#5136c0;--brand:#5e43d5;--navy:#161b33}
+body.dark{--ink:#f0f3ff;--muted:#b5bed8;--bg:#0e1222;--card:#1e243c;--soft:#2b304e;--line:#3f4866;--ok:#67e6c2;--accent:#bfb8ff;color-scheme:dark}
+body{margin:0;font:15px/1.45 system-ui,sans-serif;color:var(--ink);background:var(--bg);accent-color:var(--brand)}
+aside{position:fixed;inset:0 auto 0 0;width:194px;background:var(--navy);color:white;display:flex;flex-direction:column;padding:22px 13px;gap:8px}
+.brand,nav button,.line,header,footer,label,aside .bottom{display:flex;align-items:center;gap:10px}
+.brand{font-size:22px;letter-spacing:-.8px;font-weight:700;padding:0 7px;margin-bottom:22px}
+nav{display:grid;gap:9px}
+nav button{display:flex;gap:13px;width:100%;height:42px;font-weight:500;font-size:16px;color:#d0d6eb;background:none}
+nav button:hover{background:#2d3454}
+nav svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.7}
+aside .bottom{margin-top:auto;flex-direction:column;align-items:start;gap:4px;padding:8px}
+aside small{color:#bfb8ff}
+main{margin-left:194px;padding:22px 24px 32px;max-width:1200px}
+header,.line,footer{flex-wrap:wrap}
+header,.between,footer{justify-content:space-between}
+header{margin-bottom:17px}
+h1,h2,h3,p{margin:0}
+h1{font-size:27px;letter-spacing:-.9px}
+h2{font-size:18px;letter-spacing:-.36px}
+p,small{font-size:14px;color:var(--muted)}
+section{padding:17px 19px;border-radius:14px;border:1px solid var(--line);background:var(--card);display:grid;gap:10px;min-width:0;margin-bottom:12px}
+hr{width:100%;border:none;border-top:1px solid var(--line);margin:4px 0}
+nav hr{border-color:#363e60;margin:9px 0}
+button,select,input{font:inherit;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:7px 12px;color:var(--ink);max-width:100%}
+button{background:var(--soft);border:1px solid transparent;cursor:pointer;font-weight:550;font-size:14px;color:var(--accent)}
+button:hover,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #897bff;outline-offset:1px}
+button.on,.primary{background:var(--brand);color:white}
+button:disabled{opacity:.6;cursor:default}
+input[type=checkbox]{width:18px;height:18px;margin:0}
+input[type=range]{padding:0;flex:1;max-width:340px}
+output{font-variant-numeric:tabular-nums}
+summary{font-weight:550;color:var(--accent);cursor:pointer}
+details[open] summary{margin-bottom:10px}
+details p+label{margin-top:12px}
+details .line+label,details label+label{margin-top:12px}
+.status{display:flex;align-items:center;gap:8px;color:var(--ok);font-weight:600;font-size:14px}
+.status::before{content:"";width:8px;height:8px;background:currentColor;border-radius:50%}
+.near{color:var(--muted)}
+.stage{background:radial-gradient(#353d5e 1.3px,transparent 1.3px) center/20px 20px,var(--navy);border-radius:12px;display:flex;align-items:center;justify-content:center;min-height:214px;margin:3px 0 7px;overflow:hidden}
+.screen{display:grid;place-content:center;gap:4px;text-align:center;color:white;min-height:120px;width:30%;border:2px solid #bfb8ff;background:#413983;border-radius:8px;font-size:18px}
+.screen small{color:#d1cbff;font-size:13px}
+.screen+ .screen{background:#28416c;border:2px solid #8bc0ff;border-left:4px solid #67e6c2}
+.screen+ .screen small{color:#bddcff}
+.screen small.active{color:#67e6c2}
+.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.cols button{justify-self:start}
+pre{border-radius:8px;background:var(--bg);padding:14px;overflow:auto;line-height:1.8;font-size:13px;white-space:pre-wrap;overflow-wrap:anywhere}
+dialog{background:var(--card);color:var(--ink);border-radius:16px;border:1px solid var(--line);padding:24px;width:min(92vw,440px)}
+dialog::backdrop{background:#0b102e88}
+dialog>*+*{margin-top:14px}
+footer{position:sticky;bottom:0;padding:12px 16px;background:var(--card);border:1px solid var(--line);border-radius:12px}
+[hidden]{display:none!important}
+@media(max-width:819px),(max-height:509px){
+aside{position:static;width:100%;padding:8px}
+nav{display:flex;gap:3px;flex-wrap:wrap}
+nav button{width:auto;font-size:14px;padding:5px 8px;height:34px}
+nav svg,.brand,aside .bottom,nav hr{display:none}
+main{margin-left:0;padding:14px}
+}
+@media(max-width:560px){.cols{display:block}.screen{width:46%;font-size:15px}.stage{min-height:170px}label{flex-wrap:wrap}}
+</style></head>
+<body>
+<aside><div class="brand"><img width="32" height="32" src="../../assets/icon.svg" alt="">Synbad</div><nav></nav>
+<div class="bottom"><b>Desk</b><small>Design prototype</small></div></aside>
+<main>
+<header><h1>Overview</h1><button id="pause">Pause sharing</button></header>
+<article id="Overview">
+<section>
+<div class="status" id="status">Sharing input</div><p id="help">Move the pointer across a linked edge to switch computers.</p>
+<div class="stage"><div class="screen"><small>This computer</small><b>Desk</b></div><div class="screen"><small class="active">Pointer here</small><b>Studio</b></div></div>
+<div class="line"><button class="primary" data-tab="Computers">Manage computers</button><button data-tab="Layout">Arrange screens</button><small>Pointer on Studio</small></div>
+</section>
+<div class="cols">
+<section><button data-tab="Computers">Computers</button><p>1 nearby · 2 paired</p></section>
+<section><button data-tab="Audio">Audio</button><p id="stream">1 active session</p></section>
+<section><button data-tab="Activity">Layout sync</button><p>Last sync succeeded</p></section>
+</div>
+<section><h2>Keyboard and mouse</h2><div id="source">From Desk · this computer</div><p>Linked to Studio</p><p>Clipboard sharing enabled</p><div><button data-tab="Settings">Sharing settings</button></div></section>
+</article>
+<article id="Computers" hidden>
+<section><h2>Desk</h2><p>This computer · keyboard and mouse source</p>
+<div class="line"><button data-tab="Settings">Rename in Settings</button><button data-tab="Layout">Arrange screens</button></div>
+<details><summary>This computer’s identity</summary><p>Example computer · Desk</p></details></section>
+<p>Choose the computer with the keyboard you want to use. Switching starts sharing here.</p>
+<div class="line between" style="margin:13px 0"><h2>On your network</h2><button data-demo="Searching for nearby computers">Refresh</button></div>
+<section><h2>Studio</h2><div class="status">Paired</div>
+<div class="line"><button class="primary" id="choose">Use its keyboard</button><button data-demo="Forget Studio?">Forget…</button></div>
+<details><summary>Connection details</summary><p>Host 192.0.2.10 · Core 24800</p></details></section>
+<section><h2>Travel</h2><div class="status near">Nearby · unverified</div><div><button class="primary" id="pair">Pair</button></div>
+<details><summary>Connection details</summary><p>Host 192.0.2.11 · Core 24800</p></details></section>
+<section><h2>Notebook</h2><div class="status near">Paired · offline</div><div><button data-demo="Forget Notebook?">Forget…</button></div></section>
+</article>
+<article id="Layout" hidden>
+<p style="margin-bottom:14px">Drag screens together. A mint edge shows where the pointer can cross. Drag empty space to pan.</p>
+<section>
+<div class="line"><button id="fit">Fit screens</button><button id="out">Zoom out</button><button id="in">Zoom in</button><button data-tab="Computers">Add computer</button></div>
+<div class="stage" style="height:310px" id="arrangement"><div class="screen"><small>This computer</small><b>Desk</b></div><div class="screen" style="border-color:white;border-left-color:#67e6c2"><small>Computer</small><b>Studio</b></div></div>
+<div class="line">Move <select aria-label="Screen"><option>Studio</option></select> next to <select aria-label="Anchor"><option>Desk</option></select></div>
+<div class="line" id="positions"><button>Left</button><button>Right</button><button>Above</button><button>Below</button><button data-demo="Remove Studio from Layout?">Remove screen</button></div>
+</section>
+<section><details><summary>Manual screens</summary><p>Paired computers appear automatically.</p><label>Screen name <input placeholder="Name"><button data-demo="Add a screen">Add screen</button></label></details></section>
+</article>
+<article id="Audio" hidden>
+<section><h2>Share audio</h2><p>When enabled on both computers, Synbad sends your selected input, usually the microphone, and plays incoming audio. Paired computers are included by default.</p>
+<label><input type="checkbox" checked id="enable">Enable audio sharing</label><p>Audio changes save automatically. Volume saves when you release the slider.</p></section>
+<section id="devices">
+<h2>Send · microphone or system audio</h2><p>Choose a monitor or loopback device to send system sound.</p>
+<select aria-label="Input device"><option>Studio microphone</option><option>System default</option><option>Monitor · loopback</option></select>
+<div class="line"><label for="input">Input volume</label><input id="input" type="range" min="0" max="200" value="85"><output>85%</output><button class="reset">Reset</button></div>
+<hr><h2>Receive · speakers or headphones</h2>
+<select aria-label="Output device"><option>Headphones</option><option>System default</option></select>
+<div class="line"><label for="output">Output volume</label><input id="output" type="range" min="0" max="200" value="120"><output>120%</output><button class="reset">Reset</button></div>
+<div><button data-demo="Device list refreshed">Refresh devices</button></div>
+</section>
+<section><h2>Computer access</h2><p>Choose directions before enabling audio. Turn both off to exclude a computer.</p>
+<hr><div class="line between"><b>Studio</b><div class="status">Sending and receiving</div></div>
+<div class="line"><label><input type="checkbox" checked>Send audio</label><label><input type="checkbox" checked>Receive audio</label></div>
+<hr><b>Notebook</b><div class="line"><label><input type="checkbox">Send audio</label><label><input type="checkbox" checked>Receive audio</label></div>
+</section>
+<section><details><summary>Advanced audio</summary><label>Signaling port<input type="number" value="24852"></label></details></section>
+</article>
+<article id="Settings" hidden>
+<section><h2>This computer</h2>
+<label>Computer name <input value="Desk" id="name"></label>
+<p>Use a different name on each computer. Renaming keeps your screen connections.</p>
+<hr><label><input type="checkbox" checked>Share clipboard</label>
+<label><input type="checkbox" checked>Start the sharing service when Synbad opens</label>
+<p>Closing this window keeps Synbad in the tray. Quit stops sharing.</p></section>
+<section><h2>Keyboard and mouse</h2><p>This computer provides input.</p><div><button data-tab="Computers">Choose a computer</button></div></section>
+<section><h2>Appearance and updates</h2>
+<div class="line">Window theme <button class="on" id="light">Light</button><button id="dark">Dark</button></div>
+<p>Theme changes apply to this session.</p>
+<hr><div class="line">Synbad 0.1.14 <button data-demo="Check for updates">Check for updates…</button></div></section>
+<section><details id="advanced"><summary>Advanced settings</summary>
+<h2>Manual connection</h2><div class="line"><label><input name="role" type="radio" checked>Server · send input</label><label><input name="role" type="radio">Client · receive input</label></div>
+<label>Server address<input placeholder="Host or host:port"></label>
+<label>Core port<input type="number" value="24800"></label>
+<label>Deskflow Core executable<input placeholder="Automatic selection"></label><hr>
+<details><summary>Generated synergy.conf</summary><pre>section: screens
+  Desk:
+  Studio:
+end</pre></details>
+<details><summary>Generated deskflow.ini</summary><pre>computerName=Desk</pre></details><button data-tab="Activity">Open Activity and logs</button>
+</details></section>
+</article>
+<article id="Activity" hidden>
+<section><h2>Sharing service</h2><div class="status">Sharing input</div><p>Core running · process 1234</p><div><button data-demo="Restart sharing">Restart sharing</button></div></section>
+<section><h2>Layout sync</h2><div class="status">Sent to Studio · no changes · 18 s ago</div></section>
+<section><h2>Core log</h2><div class="line"><input placeholder="Filter messages" id="filter"><button data-demo="Copy filtered log">Copy filtered log</button></div>
+<p>Logs may contain device names and network addresses. Review before sharing.</p>
+<pre id="log">09:24:16  Started server
+09:24:19  Studio connected
+09:24:21  Layout updated
+09:24:42  Pointer switched from Desk to Studio</pre></section>
+</article>
+<footer hidden><b>Unsaved changes</b><div class="line"><button id="discard">Discard</button><button class="primary" id="save">Save changes</button></div></footer>
+<p>Interactive design preview · fictional data · no device or network access</p>
+</main>
+<dialog><h2></h2><p></p><div class="line"><button onclick="this.closest('dialog').close()">Close</button></div></dialog>
+<script>
+const $=s=>document.querySelector(s), all=s=>Array.from(document.querySelectorAll(s))
+const icons=['M1 1h7v7H1zM12 1h7v7h-7zM1 12h7v7H1zM12 12h7v7h-7z','M1 2h13v10H1zM7 7h13v10H7zM10 20h7','M1 2h18v16H1zM8 2v16M8 9h11','M1 7v6M5 4v12M10 1v18M15 5v10M19 8v4','M1 3h4m4 0h10M1 10h11m4 0h3M1 17h5m4 0h9M5 3a2 2 0 1 0 4 0a2 2 0 1 0-4 0M12 10a2 2 0 1 0 4 0a2 2 0 1 0-4 0M6 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0','M0 11h5l3-9 4 16 3-7h5']
+all('article').forEach((a,i)=>{
+ const button=document.createElement('button')
+ button.dataset.tab=a.id
+ button.innerHTML='<svg viewBox="-1 -1 22 22"><path d="'+icons[i]+'"/></svg>'+a.id
+ if(i===4)$('nav').append(document.createElement('hr'))
+ $('nav').append(button)
+})
+function show(){
+ const tab=all('article').find(a=>a.id===location.hash.slice(1))?.id||'Overview'
+ all('article').forEach(a=>a.hidden=a.id!==tab)
+ all('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab))
+ $('h1').textContent=tab
+ scrollTo(0,0)
+}
+all('[data-tab]').forEach(b=>b.onclick=()=>location.hash=b.dataset.tab)
+window.onhashchange=show
+show()
+const dlg=$('dialog')
+all('[data-demo]').forEach(b=>b.onclick=()=>{
+ $('dialog h2').textContent=b.dataset.demo
+ $('dialog p').textContent='This action is simulated in the design preview.'
+ dlg.showModal()
+})
+$('#pair').onclick=()=>{
+ $('dialog h2').textContent='Verify computer'
+ $('dialog p').innerHTML='<b>Travel</b><br>Compare this code on both computers. Accept on both only if the codes match.<pre>Example code · 00-00-00-00-00-00</pre>'
+ dlg.showModal()
+}
+$('#choose').onclick=()=>{$('#source').textContent='From Studio';location.hash='Overview'}
+$('#pause').onclick=()=>{
+ let paused=$('#pause').textContent.startsWith('Pause')
+ $('#pause').textContent=paused?'Resume sharing':'Pause sharing'
+ $('#status').textContent=paused?'Sharing paused':'Sharing input'
+ $('#help').textContent=paused?'Input and audio are paused. Your computers stay paired.':'Move the pointer across a linked edge to switch computers.'
+}
+all('#light,#dark').forEach(b=>b.onclick=()=>{
+ document.body.classList.toggle('dark',b.id==='dark')
+ all('#light,#dark').forEach(t=>t.classList.toggle('on',t===b))
+})
+$('#enable').onchange=()=>{$('#devices').hidden=!$('#enable').checked;$('#stream').textContent=$('#enable').checked?'1 active session':'Off'}
+all('input[type=range]').forEach(i=>{
+ i.oninput=()=>i.nextElementSibling.textContent=i.value+'%'
+ i.parentElement.querySelector('button').onclick=()=>{i.value=100;i.oninput()}
+})
+const log=$('#log').textContent
+$('#filter').oninput=()=>$('#log').textContent=log.split('\n').filter(s=>s.includes($('#filter').value)).join('\n')
+const edits=()=>{$('footer').hidden=false}
+$('#Settings').oninput=edits
+let scale=1
+const zoom=v=>{scale=v;all('#arrangement .screen').forEach(s=>{s.style.width=30*scale+'%';s.style.minHeight=120*scale+'px'})}
+$('#out').onclick=()=>zoom(Math.max(.6,scale*.8))
+$('#in').onclick=()=>zoom(Math.min(1.5,scale*1.25))
+$('#fit').onclick=()=>zoom(1)
+all('#positions button').slice(0,4).forEach((b,i)=>b.onclick=()=>{
+ $('#arrangement').style.flexDirection=['row-reverse','row','column-reverse','column'][i];edits()
+})
+$('#save').onclick=()=>$('footer').hidden=true
+$('#discard').onclick=()=>location.reload()
+</script></body></html>

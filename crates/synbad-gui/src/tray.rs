@@ -107,23 +107,8 @@ mod imp {
     }
 
     fn build_icon() -> Icon {
-        // Tiny 16x16 solid-color RGBA so we don't ship a binary asset. The
-        // real artwork can replace this later.
-        const W: u32 = 16;
-        const H: u32 = 16;
-        let mut rgba = Vec::with_capacity((W * H * 4) as usize);
-        for y in 0..H {
-            for x in 0..W {
-                // Two diagonal bands so the icon is recognizably non-blank.
-                let on = ((x + y) / 4) % 2 == 0;
-                if on {
-                    rgba.extend_from_slice(&[0x4f, 0x9c, 0xff, 0xff]);
-                } else {
-                    rgba.extend_from_slice(&[0x12, 0x29, 0x4d, 0xff]);
-                }
-            }
-        }
-        Icon::from_rgba(rgba, W, H).expect("16x16 RGBA must be a valid icon")
+        let icon = crate::app::theme::icon();
+        Icon::from_rgba(icon.rgba, icon.width, icon.height).expect("valid Synbad tray icon")
     }
 
     /// Install a global menu-event handler that forwards each click's ID

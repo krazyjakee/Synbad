@@ -5,10 +5,9 @@ on:
     branches: [main, master]
     paths:
       - "site/**"
-      - "docs/**"
-      - "assets/logo.svg"
-      - "assets/icon.svg"
       - ".github/workflows/pages.yml"
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -27,15 +26,16 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Assemble site
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          out=_site
-          mkdir -p "$out/docs" "$out/assets"
-          cp -r site/. "$out/"
-          cp -r docs/.   "$out/docs/"
-          cp assets/logo.svg assets/icon.svg "$out/assets/" 2>/dev/null || true
-          # Lightweight no-build markdown rendering: index.html links to raw .md files
-          # via GitHub's rendered URLs. For richer rendering, swap in mdBook or Zola later.
+          mkdir -p _site
+          cp site/{index.html,styles.css,desk.svg,mark.svg} _site/
+          # Resolve the latest stable release at publish time. Fail before
+          # deploying a broken link if a platform has changed its filenames.
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" > "$RUNNER_TEMP/release.json"
+          python3 site/downloads.py _site/index.html "$RUNNER_TEMP/release.json"
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

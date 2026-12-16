@@ -247,6 +247,9 @@ pub fn draw_modal(
         .resizable(false)
         .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
         .default_width(420.0)
+        .max_height((ctx.screen_rect().height()-104.).max(120.))
+        .max_width((ctx.screen_rect().width()-64.).max(180.))
+        .vscroll(true)
         .show(ctx, |ui| {
             ui.label(format!("Current version: {current_version}"));
             ui.separator();
@@ -294,7 +297,7 @@ pub fn draw_modal(
                         ui.label(format!("Download size: {}", fmt_bytes(res.info.asset_size)));
                         ui.add_space(4.0);
                         ui.horizontal(|ui| {
-                            if ui.add(egui::Button::new("Download and install")).clicked() {
+                            if ui.add(crate::app::theme::action("Download and install")).clicked() {
                                 action = Action::Install(res.info.clone());
                             }
                             if ui.button("Close").clicked() {
@@ -303,7 +306,7 @@ pub fn draw_modal(
                         });
                     } else {
                         ui.colored_label(
-                            egui::Color32::LIGHT_GREEN,
+                            crate::app::theme::colors(ui).ok,
                             "You're on the latest version.",
                         );
                         ui.add_space(4.0);
@@ -313,7 +316,7 @@ pub fn draw_modal(
                     }
                 }
                 Some(UpdateState::CheckFailed(e)) => {
-                    ui.colored_label(egui::Color32::LIGHT_RED, "Check failed:");
+                    ui.colored_label(crate::app::theme::colors(ui).error, "Check failed:");
                     ui.label(egui::RichText::new(e).monospace());
                     ui.add_space(8.0);
                     ui.horizontal(|ui| {
@@ -347,19 +350,17 @@ pub fn draw_modal(
                     ));
                 }
                 Some(UpdateState::Installed { tag, elevated, exe }) => {
-                    ui.colored_label(egui::Color32::LIGHT_GREEN, format!("Installed {}.", tag));
+                    ui.colored_label(crate::app::theme::colors(ui).ok, format!("Installed {}.", tag));
                     if *elevated {
                         ui.label("Files were swapped under elevated privileges.");
                     }
                     ui.label(
-                        "Synbad needs to relaunch so the new binaries take \
-                         over from the running ones. The daemon will be \
-                         bounced through your session supervisor.",
+                        "Relaunch to finish updating. Sharing will pause briefly while Synbad restarts.",
                     );
                     ui.add_space(8.0);
                     ui.horizontal(|ui| {
                         if ui
-                            .add(egui::Button::new("Relaunch now"))
+                            .add(crate::app::theme::action("Relaunch now"))
                             .on_hover_text("Restart synbadd and reopen this window.")
                             .clicked()
                         {
@@ -368,8 +369,7 @@ pub fn draw_modal(
                         if ui
                             .button("Later")
                             .on_hover_text(
-                                "Close this dialog. The new version takes effect the next \
-                                 time you quit and reopen Synbad and bounce the daemon.",
+                                "Finish the update the next time you restart Synbad.",
                             )
                             .clicked()
                         {
@@ -378,7 +378,7 @@ pub fn draw_modal(
                     });
                 }
                 Some(UpdateState::InstallFailed(e)) => {
-                    ui.colored_label(egui::Color32::LIGHT_RED, "Install failed:");
+                    ui.colored_label(crate::app::theme::colors(ui).error, "Install failed:");
                     ui.label(egui::RichText::new(e).monospace());
                     ui.add_space(8.0);
                     ui.horizontal(|ui| {

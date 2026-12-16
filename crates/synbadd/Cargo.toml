@@ -47,3 +47,6 @@ default = []
 # Pure-Rust 7z extraction adds ~1MB of code; gate behind a feature so Linux
 # builds don't pay for it. Enable for Windows.
 sevenz = ["dep:sevenz-rust2"]
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }

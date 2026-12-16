@@ -1,15 +1,9 @@
-//! Top-level egui app: tab bar, state, IPC plumbing.
-//!
-//! [`SynbadApp`] is the long-lived value `eframe` drives. It owns the
-//! cached daemon snapshot, edit buffers, and the worker channels feeding
-//! it (IPC, tray, single-instance SHOW pings, update flow).
-//!
-//! This file holds the struct, its constructor, the per-frame `update`
-//! method, and the small helpers that mutate state in response to
-//! channel/tray events. The actual tab rendering (`draw_status`,
-//! `draw_layout`, …) and the small UI free helpers live in
-//! [`views`] so the impl that drives the frame loop stays scannable.
-
+//! Desktop navigation, shared state and IPC event handling.
+mod changes;
+mod computers;
+mod layout;
+mod preferences;
+pub(crate) mod theme;
 mod views;
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -18,7 +12,7 @@ use std::time::Instant;
 
 use eframe::CreationContext;
 
-use synbad_config::{paths, Config, MonitorInfo, NodeRole, Screen};
+use synbad_config::{paths, AudioConfig, Config, MonitorInfo, Screen};
 use synbad_ipc::{
     AudioDeviceInfo, DaemonState, DiscoveredPeer, PeerAudioStatus, SyncDirection, TrustedPeer,
 };
@@ -39,13 +33,14 @@ const RECONCILE_INTERVAL_SECS: u64 = 5;
 
 pub(super) const LOG_CAP: usize = 1000;
 
-#[derive(PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Hash, PartialEq, Eq)]
 pub(super) enum Tab {
     Status,
     Layout,
     Peers,
     Audio,
     Settings,
+    Activity,
 }
 
 /// One pending pairing session waiting for the user's accept/decline.
@@ -72,14 +67,21 @@ pub struct SynbadApp {
     pub(super) state: DaemonState,
     pub(super) log: VecDeque<String>,
 
-    // Edited copy of the config. `dirty` tracks whether it diverges from
-    // what the daemon last reported.
-    pub(super) config: Config,
-    pub(super) dirty: bool,
-    // A config update that arrived from the daemon while the user had
-    // unsaved local edits. Surfaced as a banner so the user knows their
-    // view is stale; Revert pulls it in without round-tripping the daemon.
-    pub(super) pending_remote_config: Option<Config>,
+    // Live audio has a separate acknowledgement from staged settings.
+    config: Config,
+    saved: Config,
+    saving: Option<Config>,
+    audio_write: Option<AudioConfig>,
+    adjusting_gain: bool,
+    start_after_save: bool,
+    pending_remote_config: Option<Config>,
+    client_link: bool,
+    confirm_forget: Option<String>,
+    pairing_wait: Option<(String, Instant)>,
+    confirm_exit: bool,
+    rename_draft: Option<String>,
+    log_filter: String,
+    start_requested: Option<Instant>,
 
     pub(super) layout: LayoutEditor,
     pub(super) new_screen_name: String,
@@ -95,9 +97,7 @@ pub struct SynbadApp {
     pub(super) discovered_peers: BTreeMap<String, DiscoveredPeer>,
     /// Peers the user has paired with, keyed by machine_id.
     pub(super) trusted_peers: BTreeMap<String, TrustedPeer>,
-    /// Pairing sessions awaiting the user's accept/decline. We render one
-    /// floating dialog per entry so multiple inbound requests are all
-    /// visible.
+    /// Pairing requests are presented in arrival order, one at a time.
     pub(super) pending_pairings: Vec<PendingPairing>,
     /// Local machine UUID and short fingerprint for the "this is us"
     /// header in the Peers tab.
@@ -122,10 +122,8 @@ pub struct SynbadApp {
     /// machine_id with their direction so the UI can show "syncing"
     /// while the session is in flight.
     pub(super) active_syncs: BTreeMap<String, SyncDirection>,
-    /// Most recent sync outcome. Shown as a short-lived chip beside the
-    /// status indicator so the user knows when a layout change has
-    /// reached (or failed to reach) the other side.
-    pub(super) last_sync_status: Option<SyncStatus>,
+    /// Keep failures until a successful sync with that same computer.
+    sync_results: BTreeMap<String, SyncStatus>,
 
     /// Whether the Updates modal is currently visible. Toggled by the tray
     /// menu's "Check for updates…" entry and the Settings tab button.
@@ -153,23 +151,32 @@ pub struct SynbadApp {
     /// True once we've fetched the device list at least once. Lets the
     /// tab show "loading…" until the daemon replies.
     pub(super) audio_devices_loaded: bool,
-
-    /// Reveal the technical knobs (role, ports, server address, core path,
-    /// generated `.conf` previews, raw log) in the Settings + Status tabs.
-    /// Off by default — the visible UI is dashboard-style, advanced is a
-    /// reveal for power users. Session-scoped (no persistence) so we don't
-    /// silently dump advanced UI on someone who toggled it once.
-    pub(super) show_advanced: bool,
 }
 
 #[derive(Debug, Clone)]
-pub(super) struct SyncStatus {
-    /// Human-readable message ("synced with macbook" / "sync to laptop failed: …").
-    pub(super) message: String,
-    /// Whether the underlying event was a success or failure — drives the chip colour.
-    pub(super) ok: bool,
-    /// Wall-clock time we observed the event. The chip auto-clears after a few seconds.
-    pub(super) at: Instant,
+struct SyncStatus {
+    message: String,
+    ok: bool,
+    at: Instant,
+}
+
+// Bootstrap an already-running client from the most recent connection
+// evidence. If the log has rolled over, wait for fresh evidence.
+fn state_is_linked(state: &DaemonState, tail: &[String]) -> bool {
+    matches!(state, DaemonState::Running { .. })
+        && tail
+            .iter()
+            .rev()
+            .find_map(|line| {
+                if synbad_ipc::log_parse::is_client_connected(line) {
+                    Some(true)
+                } else if synbad_ipc::log_parse::is_client_server_disconnect(line) {
+                    Some(false)
+                } else {
+                    None
+                }
+            })
+            .unwrap_or(false)
 }
 
 impl SynbadApp {
@@ -179,9 +186,19 @@ impl SynbadApp {
         show_rx: Option<crossbeam_channel::Receiver<()>>,
     ) -> Self {
         let egui_ctx = cc.egui_ctx.clone();
+        theme::install(&egui_ctx, egui_ctx.style().visuals.dark_mode);
         let repaint: Arc<dyn Fn() + Send + Sync> = Arc::new(move || egui_ctx.request_repaint());
         let ipc = ipc_thread::spawn(paths::ipc_socket(), repaint);
 
+        Self::with_ipc(ipc, has_tray, show_rx, monitors::enumerate())
+    }
+
+    fn with_ipc(
+        ipc: IpcHandle,
+        has_tray: bool,
+        show_rx: Option<crossbeam_channel::Receiver<()>>,
+        local_monitors: Vec<MonitorInfo>,
+    ) -> Self {
         SynbadApp {
             ipc,
             tab: Tab::Status,
@@ -191,7 +208,18 @@ impl SynbadApp {
             state: DaemonState::Stopped,
             log: VecDeque::with_capacity(LOG_CAP),
             config: Config::default(),
-            dirty: false,
+            saved: Config::default(),
+            saving: None,
+            audio_write: None,
+            adjusting_gain: false,
+            start_after_save: false,
+            client_link: false,
+            confirm_forget: None,
+            pairing_wait: None,
+            confirm_exit: false,
+            rename_draft: None,
+            log_filter: String::new(),
+            start_requested: None,
             pending_remote_config: None,
             layout: LayoutEditor::default(),
             new_screen_name: String::new(),
@@ -207,17 +235,16 @@ impl SynbadApp {
             daemon_shutdown_sent: false,
             show_rx,
             active_syncs: BTreeMap::new(),
-            last_sync_status: None,
+            sync_results: BTreeMap::new(),
             show_update_dialog: false,
             update_state: None,
-            local_monitors: monitors::enumerate(),
+            local_monitors,
             last_reconcile: None,
             audio_input_devices: Vec::new(),
             audio_output_devices: Vec::new(),
             audio_peer_status: BTreeMap::new(),
             audio_last_error: None,
             audio_devices_loaded: false,
-            show_advanced: false,
         }
     }
 
@@ -292,6 +319,13 @@ impl SynbadApp {
             return;
         }
         if close_requested || self.quitting {
+            if self.dirty() || self.busy() {
+                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+                ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+                self.confirm_exit = true;
+                self.quitting = false;
+                return;
+            }
             self.shutdown_daemon_once();
         }
     }
@@ -314,6 +348,7 @@ impl SynbadApp {
             match upd {
                 Update::Connected => {
                     self.connected = true;
+                    self.start_requested = None;
                     self.last_error = None;
                     self.launching_status = None;
                 }
@@ -325,7 +360,12 @@ impl SynbadApp {
                     self.pending_pairings.clear();
                     self.discovered_peers.clear();
                     self.audio_peer_status.clear();
-                    self.last_error = Some(msg);
+                    self.client_link = false;
+                    self.audio_devices_loaded = false;
+                    self.pairing_wait = None;
+                    if self.wanted() {
+                        self.last_error = Some(msg);
+                    }
                     self.launching_status = None;
                 }
                 Update::Launching(msg) => {
@@ -343,6 +383,7 @@ impl SynbadApp {
                     active_screen,
                 } => {
                     self.state = state;
+                    self.client_link = state_is_linked(&self.state, &recent_log);
                     self.connected_peers = connected_peers.into_iter().collect();
                     self.active_screen = active_screen;
                     self.log.clear();
@@ -350,27 +391,23 @@ impl SynbadApp {
                         self.push_log(l);
                     }
                 }
-                Update::Config(c) => {
-                    if self.dirty {
-                        // Don't clobber unsaved local edits — but remember
-                        // the remote update so we can surface a banner and
-                        // load it on Revert.
-                        self.pending_remote_config = Some(c);
-                    } else {
-                        self.config = c;
-                        self.pending_remote_config = None;
-                    }
-                }
-                Update::Log(l) => self.push_log(l),
+                Update::Config(c) => self.receive_config(c),
+                Update::WriteFinished { audio, error } => self.finish_write(audio, error),
+                Update::ClientLink(connected) => self.client_link = connected,
                 Update::StateChanged(s) => {
                     // The Core is gone — peers can't survive that.
-                    if !s.is_running() {
+                    if !matches!(s, DaemonState::Running { .. }) {
                         self.connected_peers.clear();
                         self.active_screen = None;
+                        self.client_link = false;
                     }
                     self.state = s;
                 }
-                Update::Error(e) => self.last_error = Some(e),
+                Update::Error(e) => {
+                    self.last_error = Some(e);
+                    self.pairing_wait = None;
+                    self.start_requested = None;
+                }
                 Update::PeerConnected(name) => {
                     self.connected_peers.insert(name);
                 }
@@ -406,6 +443,7 @@ impl SynbadApp {
                     peer_fingerprint,
                     verification_code,
                 } => {
+                    self.pairing_wait = None;
                     self.pending_pairings.push(PendingPairing {
                         session_id,
                         peer_machine_id,
@@ -415,6 +453,8 @@ impl SynbadApp {
                     });
                 }
                 Update::PairingCompleted(peer) => {
+                    self.pairing_wait = None;
+                    self.tab = Tab::Peers;
                     // Drop any pending dialog for this peer (the
                     // confirmation it represented just succeeded).
                     self.pending_pairings
@@ -427,7 +467,8 @@ impl SynbadApp {
                 }
                 Update::PairingFailed { session_id, reason } => {
                     self.pending_pairings.retain(|p| p.session_id != session_id);
-                    self.last_error = Some(format!("pairing failed: {}", reason));
+                    self.pairing_wait = None;
+                    self.last_error = Some(format!("Pairing failed. {}", reason));
                 }
                 Update::TrustedSnapshot(peers) => {
                     self.trusted_peers.clear();
@@ -437,6 +478,9 @@ impl SynbadApp {
                 }
                 Update::TrustRevoked(id) => {
                     self.trusted_peers.remove(&id);
+                    self.sync_results.remove(&id);
+                    self.audio_peer_status.remove(&id);
+                    self.active_syncs.remove(&id);
                 }
                 Update::SyncStarted {
                     peer_machine_id,
@@ -456,11 +500,14 @@ impl SynbadApp {
                         SyncDirection::Inbound => "received from",
                     };
                     let detail = if updated { "merged" } else { "no changes" };
-                    self.last_sync_status = Some(SyncStatus {
-                        message: format!("config {} {} ({})", verb, name, detail),
-                        ok: true,
-                        at: Instant::now(),
-                    });
+                    self.sync_results.insert(
+                        peer_machine_id,
+                        SyncStatus {
+                            message: format!("config {} {} ({})", verb, name, detail),
+                            ok: true,
+                            at: Instant::now(),
+                        },
+                    );
                 }
                 Update::SyncFailed {
                     peer_machine_id,
@@ -473,11 +520,14 @@ impl SynbadApp {
                         SyncDirection::Outbound => "to",
                         SyncDirection::Inbound => "from",
                     };
-                    self.last_sync_status = Some(SyncStatus {
-                        message: format!("config sync {} {} failed: {}", dir, name, reason),
-                        ok: false,
-                        at: Instant::now(),
-                    });
+                    self.sync_results.insert(
+                        peer_machine_id,
+                        SyncStatus {
+                            message: format!("config sync {} {} failed: {}", dir, name, reason),
+                            ok: false,
+                            at: Instant::now(),
+                        },
+                    );
                 }
                 Update::AudioDevices { input, output } => {
                     self.audio_input_devices = input;
@@ -513,28 +563,6 @@ impl SynbadApp {
         }
     }
 
-    /// Switch this machine into client mode pointed at `peer`. Replaces
-    /// the three-step Settings dance (change role → paste IP → Apply)
-    /// with a single click from the Peers tab. Also kicks Start so the
-    /// Core actually dials the new address — without this the user would
-    /// still have to bounce down to the bottom bar.
-    pub(super) fn connect_as_client_to(&mut self, peer: &DiscoveredPeer) {
-        let port = if peer.core_port == 0 {
-            self.config.port
-        } else {
-            peer.core_port
-        };
-        let addr = synbad_config::host_port(&peer.host, port);
-        let mut new_cfg = self.config.clone();
-        new_cfg.role = NodeRole::Client;
-        new_cfg.server_address = Some(addr);
-        self.send(Cmd::SetConfig(new_cfg.clone()));
-        self.config = new_cfg;
-        self.dirty = false;
-        self.pending_remote_config = None;
-        self.send(Cmd::Start);
-    }
-
     /// Display label for a peer, preferring the trusted/discovered display
     /// name and falling back to the raw machine_id if we have no metadata.
     pub(super) fn peer_label(&self, machine_id: &str) -> String {
@@ -547,25 +575,12 @@ impl SynbadApp {
         machine_id.to_string()
     }
 
-    /// Periodic reconciliation pass. Two jobs:
-    ///   * Refresh `local_monitors` and mirror them into our own `Screen`
-    ///     entry so plugging/unplugging a display is reflected in the layout.
-    ///   * Append any trusted peer that isn't already represented as a
-    ///     screen, so paired-but-unseen machines auto-appear after the
-    ///     interval even when `PairingCompleted` wasn't observed (e.g. the
-    ///     user paired through another session and we connected later).
-    ///
-    /// Both rules only mutate the local edit buffer — they never call
-    /// `SetConfig` unless the user already had unsaved edits *or* the
-    /// change is a pure structural fix-up that should propagate. To avoid
-    /// fighting the user mid-drag, we skip the layout-touching half while
-    /// `self.layout` reports a drag in progress and while a "remote update
-    /// arrived" banner is pending.
+    /// Never persist an unfinished edit as part of a monitor or pairing update.
     fn reconcile(&mut self) {
         if !self.connected {
             return;
         }
-        if self.pending_remote_config.is_some() {
+        if self.dirty() || self.busy() || self.pending_remote_config.is_some() {
             // Don't fight a banner we haven't resolved yet.
             return;
         }
@@ -599,7 +614,7 @@ impl SynbadApp {
         // responsible for filling in *its* monitors on its own pass — sync
         // delivers that update to us, and the per-field LWW resolves any
         // race.
-        let known: BTreeSet<&str> = self
+        let mut known: BTreeSet<&str> = self
             .config
             .screens
             .iter()
@@ -612,7 +627,7 @@ impl SynbadApp {
                 // collide. The user can rename either side.
                 continue;
             }
-            if !known.contains(peer.display_name.as_str()) {
+            if known.insert(peer.display_name.as_str()) {
                 to_add.push(peer.display_name.clone());
             }
         }
@@ -639,16 +654,12 @@ impl SynbadApp {
             // Apply: monitor info and auto-added peers are infra-level,
             // not creative edits, and persisting them is what makes the
             // sync visible on the other side.
-            self.send(Cmd::SetConfig(self.config.clone()));
-            self.dirty = false;
+            self.save(false);
         }
     }
 
     fn push_log(&mut self, line: String) {
-        if self.log.len() >= LOG_CAP {
-            self.log.pop_front();
-        }
-        self.log.push_back(line);
+        ipc_thread::append_log(&mut self.log, line);
     }
 
     pub(super) fn send(&self, cmd: Cmd) {
@@ -659,6 +670,16 @@ impl SynbadApp {
 impl eframe::App for SynbadApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.drain_ipc();
+        // Log-only IPC traffic never schedules a redraw. When watching the
+        // tail, take batches at a human-readable cadence.
+        if self.tab == Tab::Activity && ctx.input(|input| input.viewport().minimized != Some(true))
+        {
+            let lines = std::mem::take(&mut *self.ipc.logs.lock().unwrap());
+            for line in lines {
+                self.push_log(line);
+            }
+            ctx.request_repaint_after(std::time::Duration::from_millis(150));
+        }
         self.drain_tray(ctx);
         self.drain_show_requests(ctx);
         self.handle_close(ctx);
@@ -684,134 +705,19 @@ impl eframe::App for SynbadApp {
             ctx.request_repaint_after(std::time::Duration::from_millis(33));
         }
 
-        egui::TopBottomPanel::top("top").show(ctx, |ui| {
-            ui.horizontal(|ui| {
-                ui.heading("Synbad");
-                ui.separator();
-                ui.selectable_value(&mut self.tab, Tab::Status, "Dashboard");
-                ui.selectable_value(&mut self.tab, Tab::Layout, "Layout");
-                let peers_label = if self.discovered_peers.is_empty() {
-                    "Peers".to_string()
-                } else {
-                    format!("Peers ({})", self.discovered_peers.len())
-                };
-                ui.selectable_value(&mut self.tab, Tab::Peers, peers_label);
-                ui.selectable_value(&mut self.tab, Tab::Audio, "Audio");
-                ui.selectable_value(&mut self.tab, Tab::Settings, "Settings");
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    let (color, text) = views::state_chip(&self.state, self.connected);
-                    ui.colored_label(color, text);
-                    self.draw_sync_chip(ui);
-                });
-            });
-        });
-
-        egui::TopBottomPanel::bottom("bottom").show(ctx, |ui| {
-            ui.horizontal(|ui| {
-                let online = self.connected;
-                let offline_tip = "Waiting for the synbadd daemon. Actions will be available \
-                                   once it's reachable.";
-                // Start is always enabled — clicking it both spawns the
-                // daemon (if autostart was off and it isn't running yet)
-                // *and* tells it to bring up the Core. The command
-                // dispatcher waits a few seconds for the daemon's socket,
-                // so the user gets one-click "start sharing" instead of
-                // having to wait for `connected` to flip before retrying.
-                if ui.button("Start").clicked() {
-                    self.ipc
-                        .daemon_wanted
-                        .store(true, std::sync::atomic::Ordering::Relaxed);
-                    self.send(Cmd::Start);
-                }
-                let stop = ui
-                    .add_enabled(online, egui::Button::new("Stop"))
-                    .on_disabled_hover_text(offline_tip);
-                if stop.clicked() {
-                    self.send(Cmd::Stop);
-                }
-                let restart = ui
-                    .add_enabled(online, egui::Button::new("Restart"))
-                    .on_disabled_hover_text(offline_tip);
-                if restart.clicked() {
-                    self.send(Cmd::Restart);
-                }
-                ui.separator();
-                let apply = ui.add_enabled(online && self.dirty, egui::Button::new("Apply config"));
-                if apply.clicked() {
-                    self.send(Cmd::SetConfig(self.config.clone()));
-                    self.dirty = false;
-                    self.pending_remote_config = None;
-                }
-                // Revert is useful both for discarding local edits AND for
-                // pulling in a remote update that arrived while we were
-                // editing.
-                let revert_enabled = self.dirty || self.pending_remote_config.is_some();
-                let revert = ui.add_enabled(revert_enabled, egui::Button::new("Revert"));
-                if revert.clicked() {
-                    self.dirty = false;
-                    if let Some(c) = self.pending_remote_config.take() {
-                        self.config = c;
-                    } else {
-                        self.send(Cmd::Refresh);
-                    }
-                }
-                if self.last_error.is_some() {
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        // The "×" comes first in right-to-left layout so it
-                        // sits at the far end of the bar, with the message
-                        // text to its left.
-                        if ui.small_button("×").on_hover_text("Dismiss").clicked() {
-                            self.last_error = None;
-                        }
-                        if let Some(err) = &self.last_error {
-                            ui.colored_label(egui::Color32::LIGHT_RED, err);
-                        }
-                    });
-                } else if let Some(status) = &self.launching_status {
-                    // No error to show, but the daemon is mid-boot —
-                    // surface a soft status so the user knows things are
-                    // in flight instead of staring at an empty bar.
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.colored_label(egui::Color32::LIGHT_BLUE, status);
-                    });
-                }
-            });
-        });
-
-        if self.pending_remote_config.is_some() {
-            egui::TopBottomPanel::top("remote-config-banner")
-                .frame(
-                    egui::Frame::none()
-                        .fill(egui::Color32::from_rgb(80, 60, 0))
-                        .inner_margin(6.0),
-                )
-                .show(ctx, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.colored_label(
-                            egui::Color32::WHITE,
-                            "A newer config arrived while you were editing. \
-                             Apply your edits to overwrite it, or Revert to load it.",
-                        );
-                    });
-                });
+        if self.adjusting_gain
+            && (self.tab != Tab::Audio || self.confirm_exit || !ctx.input(|i| i.focused))
+        {
+            self.adjusting_gain = false;
+            self.save_audio();
         }
-
-        egui::CentralPanel::default().show(ctx, |ui| match self.tab {
-            Tab::Status => self.draw_status(ui),
-            Tab::Layout => self.draw_layout(ui),
-            Tab::Peers => self.draw_peers(ui),
-            Tab::Audio => self.draw_audio(ui),
-            Tab::Settings => self.draw_settings(ui),
-        });
-
-        // Floating pairing dialogs — rendered last so they layer above the
-        // central panel regardless of which tab is active.
-        self.draw_pairing_dialogs(ctx);
+        self.shell(ctx);
+        self.dialogs(ctx);
 
         // Updates modal — same layering reason, plus it has its own state
         // machine so we always poll/draw it even when the user is on the
         // Status tab.
-        if self.show_update_dialog {
+        if self.show_update_dialog && !self.has_dialog() {
             let action = update::draw_modal(
                 ctx,
                 &mut self.show_update_dialog,
@@ -830,7 +736,12 @@ impl eframe::App for SynbadApp {
                     self.update_state = Some(update::spawn_install(ctx, info));
                 }
                 update::Action::Relaunch { exe } => {
-                    self.relaunch_after_update(&exe);
+                    if self.dirty() || self.busy() {
+                        self.show_update_dialog = false;
+                        self.last_error=Some("Save or discard changes before relaunching. Open Updates again when ready.".into());
+                    } else {
+                        self.relaunch_after_update(&exe);
+                    }
                 }
             }
         }
@@ -883,6 +794,224 @@ impl SynbadApp {
                     "failed to spawn replacement GUI; staying in the old binary",
                 );
                 self.last_error = Some(format!("relaunch failed: {e:#}"));
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crossbeam_channel::{unbounded, Receiver};
+    use std::sync::atomic::AtomicBool;
+
+    fn fixture() -> (SynbadApp, Receiver<Cmd>) {
+        let (cmd_tx, commands) = unbounded();
+        let ipc = IpcHandle {
+            cmd_tx,
+            update_rx: unbounded().1,
+            wake: unbounded().0,
+            logs: Default::default(),
+            daemon_wanted: Arc::new(AtomicBool::new(true)),
+        };
+        let mut app = SynbadApp::with_ipc(ipc, false, None, vec![]);
+        app.connected = true;
+        (app, commands)
+    }
+
+    #[test]
+    fn discard_and_reconcile_never_publish_a_draft() {
+        let (mut app, commands) = fixture();
+        app.config.autostart = false;
+        app.config.clipboard_sharing = false;
+        app.rename_draft = Some("Studio".into());
+        app.reconcile();
+        app.discard();
+        assert!(commands.is_empty());
+        assert!(app.wanted());
+        assert!(!app.dirty());
+        assert_eq!(app.config, Config::default());
+    }
+
+    #[test]
+    fn rejected_save_is_retryable_and_rename_preserves_links() {
+        let (mut app, commands) = fixture();
+        let mut other = app.config.screens[0].clone();
+        other.name = "Other".into();
+        app.config.screens.push(other);
+        app.config.links.push(synbad_config::Link {
+            from: app.config.server_name.clone(),
+            side: synbad_config::Side::Left,
+            to: "Other".into(),
+        });
+        app.rename_draft = Some("Studio".into());
+        app.save(false);
+        assert!(matches!(commands.try_recv(), Ok(Cmd::SetConfig(_))));
+        app.finish_write(false, Some("Rejected".into()));
+        assert!(app.dirty());
+        assert_eq!(app.config.links[0].from, "Studio");
+        app.save(false);
+        app.finish_write(false, None);
+        assert!(!app.dirty());
+        app.saved.validate().unwrap();
+    }
+
+    #[test]
+    fn audio_acknowledgement_keeps_unrelated_draft() {
+        let (mut app, commands) = fixture();
+        app.config.clipboard_sharing = false;
+        app.adjusting_gain = true;
+        for n in 1..=45 {
+            app.config.audio.input_gain = 1. + n as f32 / 50.;
+            app.save_audio();
+        }
+        assert!(commands.is_empty());
+        app.adjusting_gain = false;
+        app.save_audio();
+        let Cmd::SetAudioConfig(audio) = commands.try_recv().unwrap() else {
+            panic!("expected audio write")
+        };
+        let mut incoming = app.saved.clone();
+        incoming.audio = audio.clone();
+        app.receive_config(incoming);
+        app.finish_write(true, None);
+        assert!(app.dirty() && app.pending_remote_config.is_none());
+        app.discard();
+        assert_eq!(app.config.audio, audio);
+        assert!(app.config.clipboard_sharing);
+        assert!(commands.is_empty());
+    }
+
+    #[test]
+    fn remote_update_waits_for_discard() {
+        let (mut app, _commands) = fixture();
+        app.config.clipboard_sharing = false;
+        let mut incoming = app.saved.clone();
+        incoming.port = 12345;
+        app.receive_config(incoming.clone());
+        assert_ne!(app.config, incoming);
+        app.discard();
+        assert_eq!(app.config, incoming);
+    }
+
+    #[test]
+    fn save_acknowledgement_does_not_hide_a_newer_remote_edit() {
+        let (mut app, _) = fixture();
+        app.config.clipboard_sharing = false;
+        app.save(false);
+        let mut remote = app.config.clone();
+        remote.port = 12345;
+        app.receive_config(remote.clone());
+        app.finish_write(false, None);
+        assert_eq!(app.pending_remote_config.as_ref(), Some(&remote));
+        app.discard();
+        assert_eq!(app.config, remote);
+    }
+
+    #[test]
+    fn rejected_overwrite_can_still_load_the_remote_edit() {
+        let (mut app, _) = fixture();
+        app.config.clipboard_sharing = false;
+        let mut remote = app.saved.clone();
+        remote.port = 12345;
+        app.receive_config(remote.clone());
+        app.save(false);
+        app.finish_write(false, Some("Not saved".into()));
+        assert!(app.dirty());
+        app.discard();
+        assert_eq!(app.config, remote);
+    }
+
+    #[test]
+    fn client_needs_connection_evidence_and_loses_it_on_disconnect() {
+        let (mut app, _) = fixture();
+        app.state = DaemonState::Running { pid: 1 };
+        app.saved.role = synbad_config::NodeRole::Client;
+        app.connected_peers.insert("stale".into());
+        assert!(!app.status().2);
+        let mut tail = vec!["NOTE: connected to server".into()];
+        app.client_link = state_is_linked(&app.state, &tail);
+        assert!(app.status().2);
+        tail.push("NOTE: disconnected from server".into());
+        app.client_link = state_is_linked(&app.state, &tail);
+        assert!(!app.status().2);
+        app.connected = false;
+        assert!(!app.status().2);
+    }
+
+    #[test]
+    fn sync_timeout_survives_repaint_and_another_computers_success() {
+        let (mut app, _) = fixture();
+        let (updates, rx) = unbounded();
+        app.ipc.update_rx = rx;
+        updates
+            .send(Update::SyncFailed {
+                peer_machine_id: "a".into(),
+                direction: SyncDirection::Outbound,
+                reason: "timeout".into(),
+            })
+            .unwrap();
+        app.drain_ipc();
+        app.sync_results.get_mut("a").unwrap().at -= std::time::Duration::from_secs(7);
+        let success = |id: &str| Update::SyncCompleted {
+            peer_machine_id: id.into(),
+            direction: SyncDirection::Inbound,
+            updated: true,
+        };
+        updates.send(success("b")).unwrap();
+        app.drain_ipc();
+        let ctx = egui::Context::default();
+        let _ = ctx.run(Default::default(), |ctx| app.shell(ctx));
+        assert!(!app.sync_results["a"].ok);
+        assert!(app.sync_results["b"].ok);
+        updates.send(success("a")).unwrap();
+        app.drain_ipc();
+        assert!(app.sync_results["a"].ok);
+    }
+
+    #[test]
+    fn log_limit_counts_lines_in_multiline_events() {
+        let (mut app, _) = fixture();
+        for i in 0..LOG_CAP {
+            app.push_log(i.to_string());
+        }
+        app.push_log("last but one\nlast".into());
+        assert_eq!(app.log.len(), LOG_CAP);
+        assert_eq!(app.log[0], "2");
+        assert_eq!(app.log[LOG_CAP - 1], "last");
+    }
+
+    #[test]
+    fn every_page_renders_in_both_window_layouts() {
+        let (mut app, _commands) = fixture();
+        let ctx = egui::Context::default();
+        for (width, height, dark) in [
+            (640., 420., true),
+            (640., 420., false),
+            (900., 600., true),
+            (900., 600., false),
+            (1040., 720., true),
+            (1040., 720., false),
+        ] {
+            theme::install(&ctx, dark);
+            for tab in [
+                Tab::Status,
+                Tab::Peers,
+                Tab::Layout,
+                Tab::Audio,
+                Tab::Settings,
+                Tab::Activity,
+            ] {
+                app.tab = tab;
+                let input = egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(width, height),
+                    )),
+                    ..Default::default()
+                };
+                let output = ctx.run(input, |ctx| app.shell(ctx));
+                assert!(!output.shapes.is_empty());
             }
         }
     }

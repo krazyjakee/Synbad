@@ -17,6 +17,7 @@
 //! discovery / log / state helpers the loop calls directly.
 
 mod config_edit;
+mod config_watch;
 mod core_proc;
 mod requests;
 
@@ -26,7 +27,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result};
-use notify::{RecommendedWatcher, RecursiveMode, Watcher};
+use config_watch::ConfigWatch;
 use tokio::sync::{broadcast, mpsc, oneshot};
 
 use synbad_config::{paths, Config, NodeRole};
@@ -146,8 +147,7 @@ pub struct Supervisor {
     pub(super) exit_tx: mpsc::Sender<(u32, std::process::ExitStatus)>,
     /// Pid of the Core child this supervisor currently owns, if any.
     pub(super) child_pid: Option<u32>,
-    pub(super) fs_rx: mpsc::Receiver<()>,
-    pub(super) _fs_watcher: RecommendedWatcher,
+    config_watch: ConfigWatch,
     pub(super) resolver: Resolver,
     /// Carries the Core program+argv (or a failure reason) back from the
     /// background resolution task into the `select!` loop. Resolving can
@@ -266,28 +266,7 @@ impl Supervisor {
         let versions_path = paths::config_versions_file();
 
         let (exit_tx, exit_rx) = mpsc::channel::<(u32, std::process::ExitStatus)>(16);
-        let (fs_tx, fs_rx) = mpsc::channel::<()>(16);
-
-        // notify invokes the callback off-tokio; bridge via try_send.
-        let mut watcher = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
-            if let Ok(ev) = res {
-                use notify::EventKind;
-                if matches!(
-                    ev.kind,
-                    EventKind::Modify(_) | EventKind::Create(_) | EventKind::Remove(_)
-                ) {
-                    let _ = fs_tx.try_send(());
-                }
-            }
-        })
-        .context("creating file watcher")?;
-        // Watch the parent dir — atomic-rename saves don't trigger Modify on the file itself.
-        if let Some(parent) = config_path.parent() {
-            std::fs::create_dir_all(parent).ok();
-            watcher
-                .watch(parent, RecursiveMode::NonRecursive)
-                .with_context(|| format!("watching {:?}", parent))?;
-        }
+        let config_watch = ConfigWatch::new(&config_path)?;
 
         let resolver = Resolver::new(paths::state_dir().join("bin"))
             .context("initializing binary resolver")?;
@@ -425,8 +404,7 @@ impl Supervisor {
             exit_rx,
             exit_tx,
             child_pid: None,
-            fs_rx,
-            _fs_watcher: watcher,
+            config_watch,
             resolver,
             core_resolve_tx,
             core_resolve_rx,
@@ -606,7 +584,7 @@ impl Supervisor {
                 Some((pid, status)) = self.exit_rx.recv() => {
                     self.handle_child_exit(pid, status).await;
                 }
-                Some(()) = self.fs_rx.recv() => {
+                Some(()) = self.config_watch.changed() => {
                     self.handle_config_changed().await;
                 }
                 Some(ev) = discovery_recv => {
@@ -1209,6 +1187,10 @@ impl Supervisor {
             0
         };
         if let Some(advertiser) = &mut self.advertiser {
+            let name = core_proc::sanitize_display_name(&self.config.server_name);
+            if let Err(e) = advertiser.set_display_name(&name) {
+                tracing::warn!(?e, "invalid discovery name");
+            }
             if let Err(e) = advertiser.refresh(
                 self.config.service_port,
                 self.config.sync_port,

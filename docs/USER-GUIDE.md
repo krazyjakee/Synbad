@@ -28,87 +28,96 @@ Synbad adds:
 
 ## Install
 
-Pick the script that matches your OS — each one builds Synbad from this
-repo and registers `synbadd` to start at login. See
-[`dist/README.md`](../dist/README.md) for uninstall instructions.
+Download Synbad on both computers from the
+[latest release](https://github.com/krazyjakee/Synbad/releases/latest).
 
-| OS      | Command |
-|---------|---------|
-| Linux   | `bash dist/linux/install.sh` |
-| macOS   | `bash dist/macos/install.sh` |
-| Windows | `powershell.exe -ExecutionPolicy Bypass -File dist\windows\install.ps1` |
+| System | Package |
+|---|---|
+| Windows x64 | MSI installer |
+| macOS | Apple silicon (aarch64) or Intel (x86_64) DMG |
+| Linux x86-64 | Debian / Ubuntu package or AppImage |
 
-After installation:
+Open Synbad after installation. Mac releases bundle Deskflow Core.
+Windows and Linux fetch Core on first start. Check the
+[runtime requirements](../README.md#runtime-dependencies-deskflow-core)
+and allow time for the first download. For a source installation and
+login service setup, see the [platform scripts](../dist/README.md).
 
-- The daemon `synbadd` is running in the background (and will restart at
-  login).
-- The GUI is on your PATH as `synbad-gui`.
-- The Deskflow Core binary is **not** bundled — `synbadd` fetches a
-  pinned upstream release on first start. See the README for the
-  runtime dependencies (Qt6 etc) you'll need installed.
+## Connect your first two computers
 
-## First-run flow
+These controls describe the redesigned desktop in this source tree. Older
+releases use **Dashboard** and **Peers** for **Overview** and **Computers**.
+In version 0.1.14 choose **Pair** in **Peers**, compare the codes, then
+choose **Accept** on both computers. On the receiving computer choose
+**Use as server** beside the paired keyboard source. For duplicate default
+names on that version, stop Synbad and its background service before
+editing a fresh profile. In `config.toml`, give `server_name` and the matching
+local screen's `name` the same unique value. Restart Synbad.
 
-1. Launch `synbad-gui` on each machine.
-2. Each machine appears in the other's **Discovered peers** list with a
-   "discovered, untrusted" badge.
-3. On machine A, click **Pair** next to machine B's entry. The pairing
-   handshake runs. Both screens display a six-byte **verification
-   code** (e.g. `ab-cd-ef-12-34-56`).
-4. **Compare the codes on the two screens.** If they match, click
-   **Accept** on both. If they don't match, click **Decline** — a
-   network MITM is in flight (see [SECURITY.md](SECURITY.md)).
-5. Both peers persist each other in the trust store. They can now
-   participate in input sharing and config sync.
+1. Open Synbad on both computers. If sharing is paused, select **Resume
+   sharing**. Use **Start sharing** if the background service is off.
+2. Give each computer a different name under **Settings**. Choose
+   **Save changes**. Short names such as `Desk` and `Studio` work well.
+3. Choose **Add computer** on Overview. In **Computers**, find the other
+   computer and select **Pair** on one side.
+4. Compare the entire verification code on both screens. Only choose
+   **Codes match · Accept** on both computers if the codes are identical
+   and you expected this request. Otherwise choose **Decline** or press Esc.
+5. On the computer that will **receive** input, select **Use its keyboard**
+   next to the paired computer with the physical keyboard and mouse. On
+   that source computer choose **Use this keyboard** if it was receiving
+   input previously.
+6. Open **Layout** and arrange the screens. Save your changes, then test
+   moving the pointer across a linked edge. Check **Overview** for the
+   current keyboard source and linked computers.
 
-## Building a screen layout
+## Arrange screens
 
-The GUI's **Layout** tab gives you a grid where each paired peer can be
-placed:
+Paired computers appear automatically. Drag the tiles together or choose
+the screen to move, a neighboring screen and **Left**, **Right**, **Above**
+or **Below**. A mint line marks a linked edge. Zoom, pan and **Fit screens**
+only change your view. Use **Manual screens** for additional named tiles.
 
-- Drag a screen tile into the position that matches its physical
-  location relative to the others.
-- A cursor crossing the right edge of the leftmost screen reappears on
-  the left edge of the next screen to its right — directions are
-  inferred from the grid. (Cardinal links are also editable directly if
-  you need diagonals or non-adjacent jumps.)
-- The local machine's tile is highlighted so you don't accidentally
-  drop yourself into limbo.
+Choose **Discard** to return to saved settings. When another computer
+changes the configuration while you are editing, **Load latest** discards
+your draft. **Overwrite** replaces those incoming settings with your draft.
 
-When you save the layout it propagates to every paired peer
-automatically. Each peer regenerates the Core's `.conf` and the running
-Core process is restarted in place.
+## Everyday controls
 
-## Start sharing input
+- **Pause sharing** stops input and audio until you resume, including after
+  restarting Synbad. **Activity** shows service state, per-computer layout
+  sync results, restart controls and searchable logs.
+- **Audio** is optional. Review **Computer access** before enabling it on
+  both computers. The default route includes every paired computer. Select
+  your microphone or a loopback device for input and choose an output
+  device. Device and routing changes save automatically. Volume saves when
+  you release the slider. See [Audio](AUDIO.md) for platform details.
+- **Settings** contains clipboard sharing, computer name, startup, a
+  session theme and software updates. **Advanced settings** includes the
+  manual role, server address, Core port, executable override and generated
+  configuration previews.
+- **Computers** shows paired computers even while offline. **Forget**
+  removes trust. Remove the corresponding tile separately in **Layout**.
+- With the tray enabled, closing the window hides it. Choose **Quit** from
+  the tray to stop sharing. Without a tray, closing the window quits.
 
-Sharing starts automatically whenever `synbadd` launches — you only pick
-each machine's role.
+## Automatic reconnection
 
-1. On the machine you want to use as the **server** (the source of the
-   keyboard/mouse), set its role to *Server* in the GUI.
-2. On every other paired machine, set the role to *Client* and enter the
-   server's hostname (or pick it from the discovered list).
-3. The status chip in the GUI flips to *Running* on both sides, and the
-   log tail shows the Core's connect messages.
-
-A client that can't reach its server shows *Reconnecting* and keeps
-retrying until the server comes back. A Core that stays alive without
-connecting is terminated after 30 seconds. After five consecutive failures,
-retries pause for 60 seconds, doubling to a five-minute cap; **Start** or
-**Restart** gives it a fresh retry budget. **Stop** turns sharing off and is
-remembered across restarts until
-you click **Start** again.
+A client retries when its server is unavailable. Synbad terminates a Core
+that has not connected within 30 seconds. After five consecutive failures
+the retry interval starts at 60 seconds and doubles up to five minutes.
+**Retry now** and **Restart sharing** reset the retry budget.
 
 ## Troubleshooting
 
 | Symptom | Likely cause | Where to look |
 |---------|--------------|---------------|
-| Peer doesn't appear in the discovered list | mDNS blocked on the LAN, or both machines on different VLANs / VPNs | Add the peer manually via *Add peer* in the GUI |
+| Peer doesn't appear in the discovered list | mDNS blocked on the LAN, or both machines on different VLANs / VPNs | Check that both computers are awake on the same LAN, then use **Computers → Refresh** |
 | Pairing fails with "session timed out" | Firewall is blocking TCP/24850 (default service port) | Open the port, or set a different `service_port` in `~/.config/synbad/config.toml` |
 | Pairing fails with "user declined" | One side hit Decline (often: code mismatch) | Try again from a known-trusted network |
-| Core crashes immediately on Start | Runtime or Core startup failure | GUI log tail; persistent `core.log` and `daemon.log` in Synbad's local data directory |
+| Core crashes immediately on Start | Runtime or Core startup failure | **Activity → Core log** and persistent `core.log` and `daemon.log` in Synbad's local data directory |
 | Configs out of sync between peers | A peer is offline or the firewall is blocking TCP/24851 (sync port) | Wait for the peer to come back; sync resumes automatically |
-| Want to forget a paired peer | Revoke trust in the GUI (or remove `~/.config/synbad/trusted-peers.json` to forget all) | After revoking, the peer must re-pair |
+| Want to forget a paired peer | Use **Computers → Forget** | Pair again before using sync or audio |
 | Want to rotate this machine's identity | Stop `synbadd`, delete `~/.config/synbad/identity/`, restart | Every peer must re-pair with you afterward |
 
 ## Files Synbad reads/writes

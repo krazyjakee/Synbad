@@ -7,8 +7,6 @@
 //! regardless of where the edit came from — no second copy of the
 //! "after-edit" boilerplate to drift out of sync.
 
-use std::time::Duration;
-
 use anyhow::{Context, Result};
 
 use synbad_config::Config;
@@ -30,10 +28,6 @@ impl Supervisor {
     }
 
     pub(super) async fn handle_config_changed(&mut self) {
-        // Coalesce a burst of FS events from one logical save.
-        tokio::time::sleep(Duration::from_millis(100)).await;
-        while self.fs_rx.try_recv().is_ok() {}
-
         match Config::load(&self.config_path) {
             Ok(Some(cfg)) if cfg != self.config => {
                 tracing::info!("config changed on disk, applying");
@@ -108,6 +102,32 @@ impl Supervisor {
         }
     }
 
+    /// Update only the label, and only from a verified sync frame that
+    /// replaced a paired screen. Discovery names alone are unauthenticated.
+    async fn refresh_paired_name(&self, id: &str, name: &str) {
+        if name == self.config.server_name || !self.config.screens.iter().any(|s| s.name == name) {
+            return;
+        }
+        let mut trust = self.trust.lock().await;
+        // Never recreate a pairing revoked during the sync.
+        let Some(mut peer) = trust.get(id).cloned() else {
+            return;
+        };
+        if self
+            .config
+            .screens
+            .iter()
+            .any(|s| s.name == peer.display_name)
+            || trust.list().iter().any(|p| p.display_name == name)
+        {
+            return;
+        }
+        peer.display_name = name.to_owned();
+        if let Err(error) = trust.upsert(peer) {
+            tracing::warn!(?error, "could not persist paired computer name");
+        }
+    }
+
     /// Handle a `SyncOp` request from a sync session task.
     pub(super) async fn handle_sync_op(&mut self, op: SyncOp) {
         match op {
@@ -157,6 +177,8 @@ impl Supervisor {
                     if let Err(e) = self.versioned.save_sidecar(&self.versions_path) {
                         tracing::warn!(?e, "persisting merged sidecar failed");
                     }
+                    self.refresh_paired_name(&peer_machine_id, &incoming.config.server_name)
+                        .await;
                     let _ = self.events.send(Event::ConfigChanged);
                     // Regenerate Core artefacts + restart if running so
                     // the new screen layout / options take effect. A

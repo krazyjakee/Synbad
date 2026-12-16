@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 356">
+  <defs>
+    <pattern id="dots" width="19" height="19" patternUnits="userSpaceOnUse">
+      <circle cx="5" cy="5" r="1" fill="#495073"/>
+    </pattern>
+    <linearGradient id="screen" x2="0.9" y2="1">
+      <stop stop-color="#614ada"/><stop offset="1" stop-color="#342972"/>
+    </linearGradient>
+    <linearGradient id="studio" x2="0.8" y2="1">
+      <stop stop-color="#355381"/><stop offset="1" stop-color="#233259"/>
+    </linearGradient>
+  </defs>
+  <rect width="540" height="356" rx="28" fill="#161b33"/>
+  <rect width="540" height="356" rx="28" fill="url(#dots)"/>
+  <g stroke-width="2.5">
+    <rect x="44" y="76" width="226" height="156" rx="10" fill="url(#screen)" stroke="#bfb8ff"/>
+    <rect x="270" y="76" width="226" height="156" rx="10" fill="url(#studio)" stroke="#87baff"/>
+    <path stroke="#67e6c2" stroke-width="5" d="M270 84v140"/>
+  </g>
+  <g fill="#fff" font-family="system-ui, sans-serif" font-size="21" text-anchor="middle" font-weight="600">
+    <text x="157" y="135">Desk</text><text x="383" y="135">Studio</text>
+    <text x="282" y="300" font-size="17">Sharing input</text>
+  </g>
+  <circle fill="#67e6c2" cx="202" cy="294" r="6"/>
+  <path d="M131 186c40 46 75-39 122-9s73 6 93-5" stroke="#bfb8ff" stroke-dasharray="5 7" stroke-width="3" fill="none"/>
+  <path d="m365 162 9 44 9-14 13 16 8-7-13-16 16-5z" stroke="#161b33" stroke-linejoin="round" stroke-width="3" fill="#fff"/>
+</svg>

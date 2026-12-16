@@ -9,10 +9,11 @@
 //!
 //! Both reconnect on their own if the daemon goes away.
 
+use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -35,7 +36,6 @@ pub enum Cmd {
     Stop,
     Restart,
     SetConfig(Config),
-    Refresh,
     /// Pull the latest peer list snapshot from the daemon.
     RefreshPeers,
     /// Initiate a pairing session with the named discovered peer.
@@ -76,7 +76,11 @@ pub enum Update {
         active_screen: Option<String>,
     },
     Config(Config),
-    Log(String),
+    WriteFinished {
+        audio: bool,
+        error: Option<String>,
+    },
+    ClientLink(bool),
     StateChanged(DaemonState),
     Error(String),
     PeerConnected(String),
@@ -154,7 +158,29 @@ pub enum Update {
     AudioStatusSnapshot(Vec<PeerAudioStatus>),
 }
 
+/// Diagnostic traffic must not create an unbounded backlog or wake the
+/// renderer for every line. Activity polls the tail while it is visible.
+type LogBuffer = Arc<Mutex<VecDeque<String>>>;
+
+pub(super) fn append_log(tail: &mut VecDeque<String>, entry: String) {
+    let mut push = |line| {
+        if tail.len() >= crate::app::LOG_CAP {
+            tail.pop_front();
+        }
+        tail.push_back(line);
+    };
+    if entry.contains('\n') {
+        for line in entry.lines() {
+            push(line.to_owned());
+        }
+    } else {
+        push(entry);
+    }
+}
+
 pub struct IpcHandle {
+    pub wake: Sender<()>,
+    pub logs: LogBuffer,
     pub cmd_tx: Sender<Cmd>,
     pub update_rx: Receiver<Update>,
     /// Session-scoped "user wants the daemon up right now" flag. Initialized
@@ -189,6 +215,8 @@ pub fn shutdown_daemon(socket_path: PathBuf) {
 pub fn spawn(socket_path: PathBuf, repaint: Arc<dyn Fn() + Send + Sync>) -> IpcHandle {
     let (cmd_tx, cmd_rx) = crossbeam_channel::unbounded::<Cmd>();
     let (update_tx, update_rx) = crossbeam_channel::unbounded::<Update>();
+    let (wake, wake_rx) = crossbeam_channel::bounded(1);
+    let logs = LogBuffer::default();
     let daemon_wanted = Arc::new(AtomicBool::new(autostart_at_startup()));
 
     {
@@ -196,9 +224,19 @@ pub fn spawn(socket_path: PathBuf, repaint: Arc<dyn Fn() + Send + Sync>) -> IpcH
         let update_tx = update_tx.clone();
         let repaint = repaint.clone();
         let daemon_wanted = daemon_wanted.clone();
+        let logs = logs.clone();
         thread::Builder::new()
             .name("synbad-ipc-events".into())
-            .spawn(move || event_loop(socket_path, update_tx, repaint, daemon_wanted))
+            .spawn(move || {
+                event_loop(
+                    socket_path,
+                    update_tx,
+                    repaint,
+                    daemon_wanted,
+                    wake_rx,
+                    logs,
+                )
+            })
             .expect("spawn event thread");
     }
     {
@@ -212,6 +250,8 @@ pub fn spawn(socket_path: PathBuf, repaint: Arc<dyn Fn() + Send + Sync>) -> IpcH
     }
 
     IpcHandle {
+        wake,
+        logs,
         cmd_tx,
         update_rx,
         daemon_wanted,
@@ -261,6 +301,8 @@ fn event_loop(
     update_tx: Sender<Update>,
     repaint: Arc<dyn Fn() + Send + Sync>,
     daemon_wanted: Arc<AtomicBool>,
+    wake: Receiver<()>,
+    logs: LogBuffer,
 ) {
     let mut backoff = Duration::from_millis(500);
     let mut last_spawn: Option<Instant> = None;
@@ -274,6 +316,8 @@ fn event_loop(
         match Connection::connect(&socket_path) {
             Ok(mut conn) => {
                 last_spawn_error = None;
+                let _ = wake.try_recv();
+                logs.lock().unwrap().clear();
                 let setup = (|| {
                     match conn
                         .request(Request::Subscribe)
@@ -292,7 +336,10 @@ fn event_loop(
                 if let Err(e) = setup {
                     let _ = update_tx.send(Update::Disconnected(e));
                     repaint();
-                    thread::sleep(backoff);
+                    if wake.recv_timeout(backoff).is_ok() {
+                        backoff = Duration::from_millis(500);
+                        continue;
+                    }
                     backoff = (backoff * 2).min(Duration::from_secs(10));
                     continue;
                 }
@@ -305,12 +352,24 @@ fn event_loop(
                     match conn.recv() {
                         Ok(Message::Event(ev)) => {
                             let upd = match ev {
-                                Event::Log { line } => Update::Log(line),
+                                Event::Log { line } => {
+                                    let connected =
+                                        synbad_ipc::log_parse::is_client_connected(&line);
+                                    let lost =
+                                        synbad_ipc::log_parse::is_client_server_disconnect(&line);
+                                    append_log(&mut logs.lock().unwrap(), line);
+                                    if !connected && !lost {
+                                        continue;
+                                    }
+                                    Update::ClientLink(connected)
+                                }
                                 Event::State { state } => Update::StateChanged(state),
-                                Event::ConfigChanged => match refetch_config(&socket_path) {
-                                    Some(c) => Update::Config(c),
-                                    None => continue,
-                                },
+                                Event::ConfigChanged => {
+                                    match refetch_config(&socket_path, &update_tx) {
+                                        Some(c) => Update::Config(c),
+                                        None => continue,
+                                    }
+                                }
                                 Event::PeerConnected { name } => Update::PeerConnected(name),
                                 Event::PeerDisconnected { name } => Update::PeerDisconnected(name),
                                 Event::ActiveScreen { name } => Update::ActiveScreen(name),
@@ -430,7 +489,10 @@ fn event_loop(
             }
         }
 
-        thread::sleep(backoff);
+        if wake.recv_timeout(backoff).is_ok() {
+            backoff = Duration::from_millis(500);
+            continue;
+        }
         backoff = (backoff * 2).min(Duration::from_secs(10));
     }
 }
@@ -563,6 +625,18 @@ fn command_loop(
     const COMMAND_CONNECT_RETRY: Duration = Duration::from_millis(150);
 
     while let Ok(cmd) = cmd_rx.recv() {
+        let write = match &cmd {
+            Cmd::SetConfig(_) => Some(false),
+            Cmd::SetAudioConfig(_) => Some(true),
+            _ => None,
+        };
+        let failure = |message: String| match write {
+            Some(audio) => Update::WriteFinished {
+                audio,
+                error: Some(message),
+            },
+            None => Update::Error(message),
+        };
         let started = Instant::now();
         let conn_result = loop {
             match Connection::connect(&socket_path) {
@@ -580,7 +654,7 @@ fn command_loop(
                     Cmd::SetConfig(config) => Request::SetConfig {
                         config: Box::new(config),
                     },
-                    Cmd::Refresh => Request::GetStatus,
+
                     Cmd::RefreshPeers => Request::ListPeers,
                     Cmd::StartPairing { machine_id } => Request::StartPairing { machine_id },
                     Cmd::ConfirmPairing { session_id, accept } => {
@@ -592,6 +666,11 @@ fn command_loop(
                     Cmd::GetAudioStatus => Request::GetAudioStatus,
                 };
                 match conn.request(req) {
+                    Ok(Response::Ok) => {
+                        if let Some(audio) = write {
+                            let _ = update_tx.send(Update::WriteFinished { audio, error: None });
+                        }
+                    }
                     Ok(Response::Status {
                         state,
                         recent_log,
@@ -631,13 +710,13 @@ fn command_loop(
                     }
                     Ok(_) => {}
                     Err(e) => {
-                        let _ = update_tx.send(Update::Error(e.to_string()));
+                        let _ = update_tx.send(failure(e.to_string()));
                     }
                 }
                 repaint();
             }
             Err(e) => {
-                let _ = update_tx.send(Update::Error(format!("dispatch connect: {}", e)));
+                let _ = update_tx.send(failure(format!("dispatch connect: {}", e)));
                 repaint();
             }
         }
@@ -705,10 +784,15 @@ fn bootstrap(conn: &mut Connection, update_tx: &Sender<Update>) -> Result<(), St
     Ok(())
 }
 
-fn refetch_config(socket_path: &Path) -> Option<Config> {
+fn refetch_config(socket_path: &Path, updates: &Sender<Update>) -> Option<Config> {
     let mut c = Connection::connect(socket_path).ok()?;
     let r = c.request(Request::GetConfig).ok()?;
     if let Response::Config { config } = r {
+        // A signed layout change can also rename a trusted computer.
+        // Refresh names before reconciliation can recreate the old tile.
+        if let Ok(Response::TrustedPeers { peers }) = c.request(Request::ListTrustedPeers) {
+            let _ = updates.send(Update::TrustedSnapshot(peers));
+        }
         Some(*config)
     } else {
         None

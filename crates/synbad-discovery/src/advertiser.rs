@@ -106,6 +106,19 @@ impl Advertiser {
         })
     }
 
+    /// Instance names are part of the mDNS record key. Publish the new
+    /// key and withdraw the old one on the next refresh.
+    pub fn set_display_name(&mut self, name: &str) -> Result<(), AdvertiseError> {
+        if name.is_empty() || name.contains('.') {
+            return Err(AdvertiseError::BadName(name.to_owned()));
+        }
+        if self.fields.display_name != name {
+            self.fields.display_name = name.to_owned();
+            self.reannounce = true;
+        }
+        Ok(())
+    }
+
     /// Reannounce current endpoints and config head. Registering an
     /// updated record directly avoids a goodbye/reconnect cycle.
     pub fn refresh(
@@ -127,7 +140,12 @@ impl Advertiser {
             return Ok(());
         }
         let service = build_service_info(&fields, &self.interfaces.advertised_addresses())?;
+        let full_name = service.get_fullname().to_owned();
         self.daemon.register(service)?;
+        if !self.full_name.eq_ignore_ascii_case(&full_name) {
+            self.daemon.unregister(&self.full_name)?;
+        }
+        self.full_name = full_name;
         // Commit only after successful registration so failures can retry.
         self.fields = fields;
         self.reannounce = false;
